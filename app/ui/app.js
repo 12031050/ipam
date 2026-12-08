@@ -148,12 +148,10 @@ function showLogin(foot) {
   hideBoot();
   $('#loginFoot').textContent = foot || '';
   const b = S.branding || {};
-  /* 版权、邮箱、QQ群各占一行，QQ群置于邮箱下方；
-     登录页不展示开源地址。 */
+  /* 版权与邮箱同一行；登录页不展示 QQ群 与开源地址。 */
   const copyright = b.copyright || '© 2026 梦非常浪漫';
   const email = b.contact_email || '12031050@qq.com';
-  const contact = b.contact || 'QQ群：416290431';
-  $('#loginCopyright').innerHTML = esc(copyright) + '<br>' + esc(email) + '<br>' + esc(contact);
+  $('#loginCopyright').innerHTML = esc(copyright) + ' · ' + esc(email);
   $('#loginError').hidden = true;
   $('#loginPass').value = '';
 }
