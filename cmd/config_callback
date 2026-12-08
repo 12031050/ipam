@@ -2,9 +2,9 @@
 # 配置变更后：刷新品牌/联系信息并重启服务使配置生效
 set -u
 LOG_FILE="${TRIM_TEMP_LOGFILE:-/dev/null}"
-APPDEST="${TRIM_APPDEST:-/var/apps/IPAM/target}"
-PKGETC="${TRIM_PKGETC:-/var/apps/IPAM/etc}"
-PKGVAR="${TRIM_PKGVAR:-/var/apps/IPAM/var}"
+APPDEST="${TRIM_APPDEST:-/var/apps/fnos-ipam/target}"
+PKGETC="${TRIM_PKGETC:-/var/apps/fnos-ipam/etc}"
+PKGVAR="${TRIM_PKGVAR:-/var/apps/fnos-ipam/var}"
 
 PY=""
 for p in /var/apps/python312/target/bin/python3 \

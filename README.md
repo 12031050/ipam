@@ -16,10 +16,11 @@
 | --- | --- |
 | 当前版本 | **1.0.9** |
 | 安装包 | **`IPAM-1.0.9.fpk`**（手动安装）<br>**`IPAM-1.0.9-signed.fpk`**（官方 fnpack 签名包，用于上架） |
-| 文件大小 | 手动安装包 241.7 KB（247,458 字节）<br>签名包 169.9 KB（173,982 字节） |
-| SHA-256（手动安装包） | `d1f9660475fac2af576b440af7aa968f0a5b78c5d1b4b5e7ab9db1d3043c7d90` |
-| SHA-256（签名包） | `9f5838764a2d9674e5ac6e2d1a9ae1cb230c0f03eefab9cdbb05c76983d482e1` |
+| 文件大小 | 手动安装包 241.8 KB（247,621 字节）<br>签名包 170.2 KB（174,245 字节） |
+| SHA-256（手动安装包） | `689c5dfab142788142fae44b6ebb80b8c4a1b864c6eb8ee311b8c28f98cae2b6` |
+| SHA-256（签名包） | `99eb99db323ec09766733f30f91737be9bf2f9c11a489bc8c36a69e3c2701fa0` |
 | 适用平台 | 飞牛 fnOS ≥ 1.2.0（all 架构），需系统 Python 3.8+ |
+| 注册包名 | **`fnos-ipam`**（与包内 `manifest` 的 `appname` 一致，上架必填） |
 | 服务端口 | `8765` |
 
 **直接下载地址（推荐，点击即可下载）：**
@@ -44,7 +45,7 @@ cd ipam
 
 ```bash
 sha256sum IPAM-1.0.9.fpk
-# 期望输出：d1f9660475fac2af576b440af7aa968f0a5b78c5d1b4b5e7ab9db1d3043c7d90
+# 期望输出：689c5dfab142788142fae44b6ebb80b8c4a1b864c6eb8ee311b8c28f98cae2b6
 ```
 
 ---
@@ -213,7 +214,7 @@ IPAM/
 ├── README.md                 ← 本文件
 ├── CHANGELOG.md                 版本历史
 ├── LICENSE                      许可与免责声明
-├── manifest                     fnOS 应用元信息（版本、端口、维护者）
+├── manifest                     fnOS 应用元信息（appname=fnos-ipam、版本、端口、维护者）
 ├── branding.json                品牌信息（作者 / 邮箱 / QQ群 / 开源地址 / 免责声明）
 ├── build_fpk.py                  纯 Python 打包器（生成 .fpk）
 ├── ICON.PNG / ICON_256.PNG       应用图标 64 / 256

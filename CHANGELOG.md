@@ -10,6 +10,17 @@
 - 登录页不再展示 QQ群，也不再展示开源地址。
 - 「关于本应用」页**保留**「QQ群 / 其他联系方式」一行，QQ群 仍可查。
 
+### 应用包名改为 fnos-ipam（上架必需）
+
+- 开发者中心的「注册包名」要求 5-30 字符且**必须与包内 `manifest` 的 `appname` 一致**，否则包解析失败、不进审核队列。原 `appname=IPAM` 仅 4 字符，不满足要求。
+- `appname` 改为 **`fnos-ipam`**（9 字符），安装目录相应为 `/var/apps/fnos-ipam/`。
+- 连带修改（fnpack 强校验会拦截，必须同步）：
+  - `app/ui/config` 入口 ID：`IPAM.Application` → **`fnos-ipam.Application`**（官方要求入口 ID 以 appname 开头）。
+  - `manifest` 的 `desktop_applaunchname` 同步为 `fnos-ipam.Application`。
+  - 7 个生命周期脚本中 `/var/apps/IPAM/...` 的 fallback 默认路径改为 `/var/apps/fnos-ipam/...`（`TRIM_*` 存在时仍以框架注入为准）。
+- 应用显示名 `display_name` 仍为「IP 地址管理」，界面与品牌信息不受影响。
+- 验证：包内 appname、desktop_applaunchname、入口 ID 三者一致；按 `/var/apps/fnos-ipam/` 布局模拟安装，`install_init` / `install_callback` / `main start` / 接口 / `main stop` 退出码全 0。
+
 ### 打包可复现性
 
 - `build_fpk.py` 固定归档时间戳（tar 成员 mtime 与 gzip 头 mtime），**同样源码连续构建产出字节完全一致的包**，README 中记录的 SHA-256 不会因构建时刻不同而失效。

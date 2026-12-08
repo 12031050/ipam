@@ -1,8 +1,8 @@
 #!/bin/bash
 # 卸载后：按卸载向导选择决定是否清除应用数据（默认保留）
 set -u
-PKGVAR="${TRIM_PKGVAR:-/var/apps/IPAM/var}"
-PKGETC="${TRIM_PKGETC:-/var/apps/IPAM/etc}"
+PKGVAR="${TRIM_PKGVAR:-/var/apps/fnos-ipam/var}"
+PKGETC="${TRIM_PKGETC:-/var/apps/fnos-ipam/etc}"
 LOG_FILE="${TRIM_TEMP_LOGFILE:-/dev/null}"
 
 if [ "${wizard_keep_data:-keep}" = "delete" ]; then

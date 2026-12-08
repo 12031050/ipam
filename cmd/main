@@ -4,8 +4,8 @@
 set -u
 
 LOG_FILE="${TRIM_TEMP_LOGFILE:-/dev/null}"
-APPDEST="${TRIM_APPDEST:-/var/apps/IPAM/target}"
-PKGVAR="${TRIM_PKGVAR:-/var/apps/IPAM/var}"
+APPDEST="${TRIM_APPDEST:-/var/apps/fnos-ipam/target}"
+PKGVAR="${TRIM_PKGVAR:-/var/apps/fnos-ipam/var}"
 PORT="${TRIM_SERVICE_PORT:-8765}"
 PID_FILE="$PKGVAR/ipam.pid"
 RUN_LOG="$PKGVAR/ipam.log"

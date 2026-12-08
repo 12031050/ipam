@@ -2,9 +2,9 @@
 # 安装后：写入品牌/联系信息、初始化数据库与管理员账号
 set -u
 LOG_FILE="${TRIM_TEMP_LOGFILE:-/dev/null}"
-APPDEST="${TRIM_APPDEST:-/var/apps/IPAM/target}"
-PKGVAR="${TRIM_PKGVAR:-/var/apps/IPAM/var}"
-PKGETC="${TRIM_PKGETC:-/var/apps/IPAM/etc}"
+APPDEST="${TRIM_APPDEST:-/var/apps/fnos-ipam/target}"
+PKGVAR="${TRIM_PKGVAR:-/var/apps/fnos-ipam/var}"
+PKGETC="${TRIM_PKGETC:-/var/apps/fnos-ipam/etc}"
 SERVER="$APPDEST/server/server.py"
 
 fail() {
