@@ -42,7 +42,7 @@ body {
 }
 a { color: var(--accent-2); text-decoration: none; }
 a:hover { text-decoration: underline; }
-.login-foot a, .kv dd a { word-break: break-all; }
+.kv dd { word-break: break-word; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }

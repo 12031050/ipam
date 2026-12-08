@@ -14,15 +14,6 @@ const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const attr = esc;
 const fmt = (n) => Number(n || 0).toLocaleString('zh-CN');
-const SOURCE_DEFAULT = 'https://github.com/12031050/ipam.git';
-const isHttpUrl = (v) => /^https?:\/\/[^\s<>"']+$/i.test(String(v == null ? '' : v).trim());
-/* 仅 http/https 协议渲染为链接，避免用户自填值引入 javascript: 等危险协议 */
-const linkHtml = (v) => {
-  const u = String(v == null ? '' : v).trim();
-  return isHttpUrl(u)
-    ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(u) + '</a>'
-    : esc(u);
-};
 
 const REQUEST_TIMEOUT = 20000;
 
@@ -157,11 +148,12 @@ function showLogin(foot) {
   hideBoot();
   $('#loginFoot').textContent = foot || '';
   const b = S.branding || {};
-  const meta = [b.copyright || '© 2026 梦非常浪漫',
-    b.contact_email || '12031050@qq.com', b.contact || 'QQ群：416290431'].join(' · ');
-  const src = (b.source_url || SOURCE_DEFAULT).trim();
-  $('#loginCopyright').innerHTML = esc(meta) +
-    (src ? '<br>开源地址：' + linkHtml(src) : '');
+  /* 版权、邮箱、QQ群各占一行，QQ群置于邮箱下方；
+     登录页不展示开源地址。 */
+  const copyright = b.copyright || '© 2026 梦非常浪漫';
+  const email = b.contact_email || '12031050@qq.com';
+  const contact = b.contact || 'QQ群：416290431';
+  $('#loginCopyright').innerHTML = esc(copyright) + '<br>' + esc(email) + '<br>' + esc(contact);
   $('#loginError').hidden = true;
   $('#loginPass').value = '';
 }
@@ -964,15 +956,13 @@ async function renderAbout() {
     ['作者 / 维护者', b.owner_name || '梦非常浪漫'],
     ['联系邮箱', b.contact_email || '12031050@qq.com'], ['QQ群 / 其他联系方式', b.contact || 'QQ群：416290431'],
     ['版权声明', b.copyright || '© 2026 梦非常浪漫'],
-    ['开源地址', b.source_url || SOURCE_DEFAULT], ['运行平台', '飞牛 fnOS 应用'],
+    ['运行平台', '飞牛 fnOS 应用'],
   ];
   let html = '<div class="card"><div class="card-title">关于本应用</div>' +
     '<p class="muted">一套本地部署的 IP 地址与资产台账工具，覆盖 IP 记录、子网规划、VLAN、地址池、资产绑定、统计、导入导出与备份。数据全部保存在 NAS 本地，不依赖外部服务。</p><dl class="kv">';
   rows.forEach(([k, v]) => {
     if (v === undefined) return;
-    const text = String(v == null ? '' : v);
-    const val = (k === '开源地址' && isHttpUrl(text)) ? linkHtml(text) : esc(text);
-    html += '<dt>' + esc(k) + '</dt><dd>' + val + '</dd>';
+    html += '<dt>' + esc(k) + '</dt><dd>' + esc(String(v == null ? '' : v)) + '</dd>';
   });
   html += '</dl></div><div class="card"><div class="card-title">免责声明</div><p class="muted">' + esc(b.disclaimer || '') + '</p></div>';
   $('#view').innerHTML = html;
