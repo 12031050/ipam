@@ -34,3 +34,8 @@ IP地址管理网页版V1.3/
 
 # ---- 本地验证临时目录 ----
 .v/
+
+# ---- 打包对比临时文件 ----
+_repro_a.fpk
+_prev_unsigned.fpk
+_prev_signed.fpk

@@ -12,6 +12,7 @@ wizard/、ui/、app.tgz（app/ 目录内容的 tar.gz）。
 """
 
 import argparse
+import gzip
 import io
 import json
 import os
@@ -219,10 +220,16 @@ def normalize_line_endings():
         print("  规范化换行符：%d 个文件 → LF" % changed)
 
 
+# 固定归档时间戳（SOURCE_DATE_EPOCH 语义），保证同样源码打出同样的包，
+# 这样 README 里记录的 SHA-256 不会因构建时刻不同而失效。
+FIXED_MTIME = int(os.environ.get("SOURCE_DATE_EPOCH", "1704067200"))  # 2024-01-01T00:00:00Z
+
+
 def perm_filter(info):
     info.uid = info.gid = 0
     info.uname = info.gname = "root"
     info.mode = 0o755 if (info.isdir() or info.name.startswith("cmd/")) else 0o644
+    info.mtime = FIXED_MTIME
     return info
 
 
@@ -232,18 +239,23 @@ def add_bytes(tf, name, data):
     info.mode = 0o644
     info.uid = info.gid = 0
     info.uname = info.gname = "root"
+    info.mtime = FIXED_MTIME
     tf.addfile(info, io.BytesIO(data))
 
 
 def make_app_tgz():
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz", format=tarfile.GNU_FORMAT) as inner:
+    # mtime=0 固定 gzip 头时间戳，保证包字节可复现；
+    # gzip 流必须显式关闭，否则尾部未落盘会导致包损坏
+    gz = gzip.GzipFile(fileobj=buf, mode="wb", mtime=0)
+    with tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as inner:
         for item in sorted(APP.rglob("*")):
             if "__pycache__" in item.parts or item.suffix == ".pyc":
                 continue
             arc = item.relative_to(APP).as_posix()
             inner.add(str(item), arcname=arc, recursive=False, filter=perm_filter)
         add_bytes(inner, "branding.json", (APP / "branding.json").read_bytes())
+    gz.close()
     return buf.getvalue()
 
 
@@ -275,14 +287,19 @@ def build(version=None):
             raise RuntimeError("缺少配置：config/%s" % name)
 
     app_tgz = make_app_tgz()
-    with tarfile.open(str(out), "w:gz", format=tarfile.GNU_FORMAT) as tf:
-        for name in ("manifest", "ICON.PNG", "ICON_256.PNG", "LICENSE"):
-            tf.add(str(ROOT / name), name, filter=perm_filter)
-        for folder in ("cmd", "config", "wizard"):
-            tf.add(str(ROOT / folder), folder, filter=perm_filter)
-        # 兼容不同 fnpack 版本的 UI 位置：外层与 app.tgz 内各放一份
-        tf.add(str(APP / "ui"), "ui", filter=perm_filter)
-        add_bytes(tf, "app.tgz", app_tgz)
+    with open(str(out), "wb") as raw:
+        # mtime=0 固定 gzip 头时间戳，保证同样源码打出同样的包；
+        # gzip 流必须显式关闭，否则尾部未落盘会导致包损坏
+        gz = gzip.GzipFile(fileobj=raw, mode="wb", mtime=0)
+        with tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as tf:
+            for name in ("manifest", "ICON.PNG", "ICON_256.PNG", "LICENSE"):
+                tf.add(str(ROOT / name), name, filter=perm_filter)
+            for folder in ("cmd", "config", "wizard"):
+                tf.add(str(ROOT / folder), folder, filter=perm_filter)
+            # 兼容不同 fnpack 版本的 UI 位置：外层与 app.tgz 内各放一份
+            tf.add(str(APP / "ui"), "ui", filter=perm_filter)
+            add_bytes(tf, "app.tgz", app_tgz)
+        gz.close()
 
     print("\n已生成 %s (%.1f KB)" % (out.name, out.stat().st_size / 1024))
     return out
