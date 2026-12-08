@@ -14,10 +14,15 @@ fail() {
 }
 
 PY=""
-for p in /var/apps/python312/target/bin/python3 /usr/bin/python3 /usr/local/bin/python3; do
+for p in /var/apps/python312/target/bin/python3 \
+         /var/apps/python311/target/bin/python3 \
+         /usr/bin/python3 /usr/local/bin/python3; do
     if [ -x "$p" ]; then PY="$p"; break; fi
 done
 [ -n "$PY" ] || PY=$(command -v python3 2>/dev/null || true)
+# 官方运行时 bin 加入 PATH，子进程才能找到解释器
+PATH="/var/apps/python312/target/bin:/var/apps/python311/target/bin:$PATH"
+export PATH
 [ -n "$PY" ] || fail "未找到 Python 3 运行环境。"
 [ -f "$SERVER" ] || fail "应用文件不完整，缺少 server.py。"
 
@@ -75,17 +80,19 @@ PYEOF
 [ $? -eq 0 ] || fail "写入品牌配置失败。"
 
 # 2) 初始化数据库与管理员（密码经 stdin 传入，不写入任何配置文件）
+# 日志统一输出到 stdout/stderr，由框架收集安装流程日志，不单独维护日志文件
 if [ -n "${wizard_password:-}" ]; then
     printf '%s' "$wizard_password" | \
         IPAM_APPDEST="$APPDEST" TRIM_PKGVAR="$PKGVAR" TRIM_PKGETC="$PKGETC" \
-        "$PY" "$SERVER" --init --admin "${wizard_admin:-admin}" --password-stdin \
-        >> "$PKGVAR/install.log" 2>&1
-    [ $? -eq 0 ] || fail "初始化管理员失败，请查看 $PKGVAR/install.log"
+        "$PY" "$SERVER" --init --admin "${wizard_admin:-admin}" --password-stdin
+    [ $? -eq 0 ] || fail "初始化管理员账号失败。"
 else
+    # cd 进 server 目录后用相对导入，避免路径含空格或特殊字符时拼接出错
+    cd "$APPDEST/server" || fail "无法进入应用目录：$APPDEST/server"
     IPAM_APPDEST="$APPDEST" TRIM_PKGVAR="$PKGVAR" TRIM_PKGETC="$PKGETC" \
-        "$PY" -c "import sys; sys.path.insert(0,'$APPDEST/server'); from core import Config, init_db; init_db(Config())" \
-        >> "$PKGVAR/install.log" 2>&1
+        "$PY" -c "from core import Config, init_db; init_db(Config())"
+    [ $? -eq 0 ] || fail "初始化数据库失败。"
 fi
 
-echo "IPAM: 安装完成" >> "$PKGVAR/install.log"
+echo "IPAM: 安装完成"
 exit 0

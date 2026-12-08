@@ -2,6 +2,43 @@
 
 本项目版本号同时记录在 `manifest` 的 `version`、`app/server/core.py` 的 `APP_VERSION` 与服务启动默认值中，发布时三处需保持一致。
 
+## 1.0.7（2026-12-08）
+
+本版为**飞牛应用中心上架合规改造版**，由官方 `fnpack` 签名打包。
+
+### 补齐签名（上架硬性要求）
+
+- 使用官方 `fnpack` 1.3.4 + 开发者证书打包，产出 `META-INF/signature.json`、`META-INF/checksums.json`、`META-INF/developer.crt` 三件套，签名算法 RSA-SHA256。
+- 证书 DER 指纹与 `signature.json` 中 `certificate_sha256` 校验一致（`0b401520…eeed5`），证书有效期 2026-12-04 至 2027-12-04。
+- `build_fpk.py` 新增 `--sign` 参数，可直接调用 fnpack 出签名包，产物按版本号命名 `IPAM-<version>-signed.fpk`，**不覆盖历史版本**。
+
+### 声明 Python 运行时依赖（白屏根因）
+
+- manifest 增加 `install_dep_apps=python312`，框架会自动安装官方 Python 运行时。
+- 此前依赖设备自带 `python3`，精简版系统缺失时安装不报错、打开才白屏——这正是 1.0.6 之前客户反馈白屏的原因之一。
+- 5 个生命周期脚本统一优先使用 `/var/apps/python312/target/bin/python3`，并把官方运行时 `bin` 显式加入 `PATH`，确保子进程也能找到解释器。
+
+### 应用包结构对齐官方规范
+
+- `branding.json` 由项目根目录移入 `app/`，随 `app.tgz` 落到 target 根（即 `$TRIM_APPDEST/branding.json`），与 `install_callback` / `config_callback` 的读取路径一致。原先放在顶层时会被 fnpack 丢弃，导致安装期读不到默认品牌值。
+- 自研打包器 `build_fpk.py` 同步适配新结构，校验项改为检查内层 `app.tgz`。
+
+### 生命周期脚本修正
+
+- **修复升级失败**：原脚本用 `sys.path.insert(0,'$APPDEST/server')` 拼接路径，路径含空格或特殊字符时 Python 导入失败，升级直接退出 1。改为 `cd "$APPDEST/server"` 后用相对导入。
+- 日志规范：安装/升级脚本的输出改走 stdout/stderr 由框架收集，不再单独维护 `install.log` / `upgrade.log`；守护进程的运行时日志仍保留 `ipam.log`（后台进程 stdout 已被框架收走，必须落盘）。
+- `cmd/main` 启动成功时输出「服务已启动（端口 8765）」，便于在应用中心日志中确认状态。
+
+### 向导文案修正
+
+- 安装向导与配置向导的提示改为指向「用户管理 → 修改我的密码」（1.0.5 已完成该迁移），并说明品牌信息通过应用中心的「配置」修改。
+
+### 验证
+
+- 9 个脚本 `bash -n` 全通过；7 个 JSON 文件全部合法。
+- 模拟 fnOS 安装目录（target / etc / var / tmp / home）完整跑通：`install_init` → `install_callback` → `upgrade_callback` → `config_callback` → `main start` → 接口（`/api/ping` 返回 1.0.7、首页 200、登录成功）→ `main stop` → `uninstall_callback`，退出码全部为 0。
+- 对**最终签名包**重复上述流程，结果一致。
+
 ## 1.0.6（2026-11-20）
 
 本版针对「安装后打开应用整页白屏、无法判断原因」的反馈做可观测性加固。

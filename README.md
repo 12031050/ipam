@@ -14,21 +14,23 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 当前版本 | **1.0.6** |
-| 安装包 | **`IPAM-1.0.6.fpk`** |
-| 文件大小 | 241.7 KB（247,510 字节） |
-| SHA-256 | `e4ff9397c602c3f5d6009debba32f4e870134196c6e077d6a119534162e2fe5a` |
+| 当前版本 | **1.0.7** |
+| 安装包 | **`IPAM-1.0.7.fpk`**（手动安装）<br>**`IPAM-1.0.7-signed.fpk`**（官方 fnpack 签名包，用于上架） |
+| 文件大小 | 手动安装包 242.6 KB（248,446 字节）<br>签名包 170.5 KB（174,570 字节） |
+| SHA-256（手动安装包） | `a037b537814b2e353138ad6a6ace27ab8fbfd08b036904f3cdcb8422607c4be6` |
+| SHA-256（签名包） | `c807743ed60bc81151f304ffe8eaafde1ebaa3ea9b58e3029ae22c8463e90347` |
 | 适用平台 | 飞牛 fnOS ≥ 1.2.0（all 架构），需系统 Python 3.8+ |
 | 服务端口 | `8765` |
 
 **直接下载地址（推荐，点击即可下载）：**
 
-> ### 👉 https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.6.fpk
+> ### 👉 https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.7.fpk
 
 其他入口：
 
-- [仓库内安装包文件](IPAM-1.0.6.fpk)（在 GitHub 文件列表中打开后点 `Download raw file`）
-- [Tags / Releases](https://github.com/12031050/ipam/releases)：已推送 `v1.0.6` 标签，后续版本将在此发布
+- [仓库内安装包文件](IPAM-1.0.7.fpk)（在 GitHub 文件列表中打开后点 `Download raw file`）
+- [签名包 IPAM-1.0.7-signed.fpk](IPAM-1.0.7-signed.fpk)（上架提交用，含官方签名）
+- [Tags / Releases](https://github.com/12031050/ipam/releases)：已推送 `v1.0.7` 标签，后续版本将在此发布
 - 历史版本与变更说明见 [CHANGELOG.md](CHANGELOG.md)
 
 获取源码：
@@ -41,8 +43,8 @@ cd ipam
 下载后可校验完整性（在飞牛 SSH 终端或本机执行）：
 
 ```bash
-sha256sum IPAM-1.0.6.fpk
-# 期望输出：e4ff9397c602c3f5d6009debba32f4e870134196c6e077d6a119534162e2fe5a
+sha256sum IPAM-1.0.7.fpk
+# 期望输出：a037b537814b2e353138ad6a6ace27ab8fbfd08b036904f3cdcb8422607c4be6
 ```
 
 ---
@@ -140,7 +142,7 @@ curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8765/
 
 ## 安装到飞牛 fnOS
 
-1. 从上面的地址下载 `IPAM-1.0.6.fpk`。
+1. 从上面的地址下载 `IPAM-1.0.7.fpk`。
 2. 打开飞牛桌面 **应用中心 → 手动安装（或「安装第三方应用」）**，上传该 `.fpk`。
 3. 按安装向导设置**管理员账号与初始密码**；作者、邮箱、QQ群、开源地址已预填，可保持默认。
 4. 安装完成后，点击桌面图标，或浏览器访问 `http://<NAS_IP>:8765`，用第 3 步的账号登录。
@@ -195,7 +197,8 @@ IPAM/
 ├── branding.json                品牌信息（作者 / 邮箱 / QQ群 / 开源地址 / 免责声明）
 ├── build_fpk.py                  纯 Python 打包器（生成 .fpk）
 ├── ICON.PNG / ICON_256.PNG       应用图标 64 / 256
-├── IPAM-1.0.6.fpk               ← 可直接安装的成品包
+├── IPAM-1.0.7.fpk               ← 手动安装用成品包
+├── IPAM-1.0.7-signed.fpk        ← fnpack 签名包（上架应用中心用）
 ├── assets/ipamlogo.png           Logo 源图（透明底 RGBA）
 ├── app/
 │   ├── ui/                       index.html / app.js / style.css / config / images/
@@ -221,10 +224,47 @@ IPAM/
 快速构建（需要 Python 3.8+）：
 
 ```bash
-python build_fpk.py              # 生成 IPAM-<version>.fpk
+python build_fpk.py              # 生成 IPAM-<version>.fpk（手动安装用）
 python build_fpk.py --check      # 校验已有安装包结构
-python build_fpk.py --version 1.0.6   # 指定版本号并同步 manifest
+python build_fpk.py --version 1.0.7   # 指定版本号并同步 manifest
+python build_fpk.py --sign --fnpack /path/to/fnpack   # 生成官方 fnpack 签名包（上架用）
 ```
+
+**两种包的区别**：
+
+| 包 | 生成方式 | 用途 |
+| --- | --- | --- |
+| `IPAM-<version>.fpk` | 自研 `build_fpk.py` | 手动安装（应用中心 → 手动安装），GitHub 分发 |
+| `IPAM-<version>-signed.fpk` | 官方 `fnpack`（带开发者证书） | **上架飞牛应用中心必须用这种**，含 `META-INF/signature.json` 等签名三件套 |
+
+`--sign` 需要官方 fnpack（V1.3.3+ 支持签名）与已导入的开发者证书：
+
+```bash
+fnpack cert import -key ./developer.key -crt ./developer.crt   # 首次导入
+fnpack cert status                                             # 确认证书有效
+```
+
+> ⚠️ 私钥 `developer.key` 绝不能进入本项目目录、代码仓库或 `.fpk` 包，务必放在项目之外单独存放。
+
+---
+
+## 🛒 上架飞牛应用中心
+
+**当前状态**：v1.0.7 已完成合规改造并用官方 fnpack 签名，`IPAM-1.0.7-signed.fpk` 可直接提交。
+
+已就绪项：
+- ✅ 官方 fnpack 签名（RSA-SHA256，证书有效期至 2027-12-04）
+- ✅ `run-as=package` 非 root，`config/resource` 为空无多余授权
+- ✅ 9 个生命周期脚本齐全，脚本权限与 fnpack 产出一致
+- ✅ `install_dep_apps=python312` 声明运行时依赖
+- ✅ 图标 64×64 / 256×256 尺寸正确、均 <1MB，入口 `icon_{0}` 引用正确
+- ✅ 卸载向导可选保留/删除数据，只删应用自建目录
+- ✅ 独立账号鉴权（PBKDF2 + 会话 Cookie + 角色隔离）
+
+仍需准备：
+- ⬜ **真实界面截图**（仪表盘、IP 记录、统计、导入导出等）
+- ⬜ 双架构实测（`platform=all` 需 x86 与 arm 各测一次）
+- ⬜ 开发者中心上传签名包 + 填写审核说明 → 提交审核 → 审核通过后手动发布
 
 ---
 

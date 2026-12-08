@@ -35,7 +35,7 @@
       {
         "type": "tips",
         "field": "wizard_config_tip",
-        "helpText": "修改后会更新本机 branding.json 并重启服务；管理员密码请在应用内「系统设置」中修改。"
+        "helpText": "修改后会更新本机 branding.json 并重启服务；管理员密码请在应用内「用户管理 → 修改我的密码」中修改。"
       }
     ]
   }

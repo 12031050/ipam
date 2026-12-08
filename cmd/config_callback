@@ -7,10 +7,15 @@ PKGETC="${TRIM_PKGETC:-/var/apps/IPAM/etc}"
 PKGVAR="${TRIM_PKGVAR:-/var/apps/IPAM/var}"
 
 PY=""
-for p in /var/apps/python312/target/bin/python3 /usr/bin/python3 /usr/local/bin/python3; do
+for p in /var/apps/python312/target/bin/python3 \
+         /var/apps/python311/target/bin/python3 \
+         /usr/bin/python3 /usr/local/bin/python3; do
     if [ -x "$p" ]; then PY="$p"; break; fi
 done
 [ -n "$PY" ] || PY=$(command -v python3 2>/dev/null || true)
+# 官方运行时 bin 加入 PATH，子进程才能找到解释器
+PATH="/var/apps/python312/target/bin:/var/apps/python311/target/bin:$PATH"
+export PATH
 [ -n "$PY" ] || { echo "IPAM: 未找到 Python 3" > "$LOG_FILE"; exit 1; }
 
 mkdir -p "$PKGETC"

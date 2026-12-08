@@ -1,5 +1,5 @@
 appname=IPAM
-version=1.0.6
+version=1.0.7
 display_name=IP 地址管理
 desc=本地部署的 IP 地址与资产台账：IP 记录、子网与 VLAN 规划、地址池分配、保留地址、资产绑定、统计与冲突检测、CSV 导入导出、数据库备份与审计日志。数据全部保存在 NAS 本地，零第三方运行时依赖。
 source=thirdparty
@@ -9,10 +9,11 @@ maintainer_url=https://github.com/12031050/ipam.git
 distributor=梦非常浪漫
 distributor_url=https://github.com/12031050/ipam.git
 os_min_version=1.2.0
+install_dep_apps=python312
 service_port=8765
 checkport=true
 ctl_stop=true
 disable_authorization_path=true
 desktop_uidir=ui
 desktop_applaunchname=IPAM.Application
-changelog=1.0.6 修复白屏无法定位的问题：新增启动占位与看门狗，脚本加载失败/请求超时会直接显示原因，不再整页纯白；接口请求增加 20 秒超时；缺失的静态资源改为返回 404（此前会回退 index.html，浏览器把 HTML 当 JS 解析导致白屏）；页面与脚本改为不缓存，避免升级后加载旧资源。1.0.5 补全发布者信息（应用中心不再显示「-」）；「修改登录密码」由系统设置迁至用户管理；关于本应用移除运行环境与数据存储两行。1.0.4 修复在线探测误判与对话框误关闭。1.0.3 侧栏副标题改为 IP AM，新增开源免责声明与开源地址。1.0.2 更换 Logo，导航分组字号统一 14px。1.0.1 内置作者与联系方式。1.0.0 首个飞牛 fnOS 版本。
+changelog=1.0.7 上架合规改造：manifest 声明 install_dep_apps=python312（缺失 Python 运行时的设备安装后白屏的根因）；应用包结构改为官方 fnpack 规范（branding.json 随 app.tgz 落到 target 根）；生命周期脚本统一官方运行时路径并导出 PATH；安装/升级日志改走 stdout 由框架收集，修复升级脚本在含空格路径下的导入失败；修正向导文案。1.0.6 修复白屏无法定位的问题：新增启动占位与看门狗、请求 20 秒超时、缺失静态资源返回 404、页面脚本不缓存。1.0.5 补全发布者信息；修改登录密码迁至用户管理；关于页移除运行环境与数据存储。1.0.4 修复在线探测误判与对话框误关闭。1.0.3 侧栏副标题改为 IP AM，新增开源免责声明与开源地址。1.0.2 更换 Logo，导航分组字号统一 14px。1.0.1 内置作者与联系方式。1.0.0 首个飞牛 fnOS 版本。

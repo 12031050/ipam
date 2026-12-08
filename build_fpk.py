@@ -19,6 +19,7 @@ import re
 import struct
 import sys
 import tarfile
+import tempfile
 import zlib
 from pathlib import Path
 
@@ -156,7 +157,7 @@ DEFAULT_BRANDING = {
 
 
 def ensure_branding_default():
-    path = ROOT / "branding.json"
+    path = APP / "branding.json"
     if not path.exists():
         path.write_text(json.dumps(DEFAULT_BRANDING, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print("  生成 branding.json（已内置作者信息，可直接修改）")
@@ -242,7 +243,7 @@ def make_app_tgz():
                 continue
             arc = item.relative_to(APP).as_posix()
             inner.add(str(item), arcname=arc, recursive=False, filter=perm_filter)
-        add_bytes(inner, "branding.json", (ROOT / "branding.json").read_bytes())
+        add_bytes(inner, "branding.json", (APP / "branding.json").read_bytes())
     return buf.getvalue()
 
 
@@ -275,7 +276,7 @@ def build(version=None):
 
     app_tgz = make_app_tgz()
     with tarfile.open(str(out), "w:gz", format=tarfile.GNU_FORMAT) as tf:
-        for name in ("manifest", "ICON.PNG", "ICON_256.PNG", "LICENSE", "branding.json"):
+        for name in ("manifest", "ICON.PNG", "ICON_256.PNG", "LICENSE"):
             tf.add(str(ROOT / name), name, filter=perm_filter)
         for folder in ("cmd", "config", "wizard"):
             tf.add(str(ROOT / folder), folder, filter=perm_filter)
@@ -287,7 +288,57 @@ def build(version=None):
     return out
 
 
-def check(path=None):
+def build_signed(source=None, fnpack=None, out=None):
+    """用官方 fnpack 生成签名包（上架必须）。
+
+    fnpack 会对源目录做校验并写入 META-INF 签名三件套，
+    输出固定名为 <appname>.fpk，这里重命名后归档，不覆盖历史版本。
+    """
+    import shutil
+    import subprocess
+
+    src = Path(source).resolve() if source else ROOT
+    tool = Path(fnpack) if fnpack else shutil.which("fnpack")
+    if not tool or not Path(tool).exists():
+        raise RuntimeError("未找到 fnpack：请安装官方工具或用 --fnpack 指定路径")
+
+    staging = Path(tempfile.mkdtemp(prefix="ipam-sign-"))
+    try:
+        for name in ("manifest", "ICON.PNG", "ICON_256.PNG", "LICENSE", "cmd", "config", "wizard", "app"):
+            s = src / name
+            if not s.exists():
+                continue
+            d = staging / name
+            if s.is_dir():
+                shutil.copytree(s, d)
+            else:
+                shutil.copy2(s, d)
+        # fnpack 把产物写到「当前工作目录」，因此在 staging 内执行并在那里收集
+        res = subprocess.run([str(tool), "build", "--directory", "."],
+                             cwd=str(staging), capture_output=True, text=True)
+        sys.stdout.write(res.stdout or "")
+        sys.stderr.write(res.stderr or "")
+        if res.returncode != 0:
+            raise RuntimeError("fnpack build 失败，退出码 %d" % res.returncode)
+        cands = list(staging.glob("*.fpk"))
+        if not cands:
+            raise RuntimeError("fnpack 未产出 .fpk")
+        produced = cands[0]
+        ver = read_manifest().get("version", "0")
+        target = Path(out) if out else ROOT / ("IPAM-%s-signed.fpk" % ver)
+        shutil.copy2(produced, target)
+        print("已生成签名包：%s (%.1f KB)" % (target.name, target.stat().st_size / 1024))
+        return target
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def _read_member(pkg_path, name):
+    with tarfile.open(str(pkg_path), "r:gz") as t:
+        return t.extractfile(name).read()
+
+
+def check(path=None, signed=False):
     manifest = read_manifest()
     path = Path(path) if path else ROOT / ("IPAM-%s.fpk" % manifest["version"])
     if not path.is_file():
@@ -295,13 +346,31 @@ def check(path=None):
     with tarfile.open(str(path), "r:gz") as tf:
         names = tf.getnames()
         members = {m.name: m for m in tf.getmembers()}
-    need = ["manifest", "ICON.PNG", "ICON_256.PNG", "app.tgz", "branding.json",
-            "cmd/main", "config/privilege", "config/resource", "wizard/install", "ui/config"]
+    # branding.json 已移入 app/ 目录，随 app.tgz 落到 target 根（即 $TRIM_APPDEST/branding.json），
+    # 与 fnpack 的官方组装规则一致；外层不再单独放一份。
+    need = ["manifest", "ICON.PNG", "ICON_256.PNG", "app.tgz",
+            "cmd/main", "config/privilege", "config/resource", "wizard/install"]
     missing = [n for n in need if n not in names]
     if missing:
         raise RuntimeError("安装包缺少文件：%s" % ", ".join(missing))
-    if oct(members["cmd/main"].mode & 0o777) != "0o755":
-        raise RuntimeError("cmd/main 缺少可执行权限")
+    # 签名包必须含 META-INF 三件套（fnpack 生成），缺一不可提交上架
+    sig_need = ["META-INF/signature.json", "META-INF/checksums.json", "META-INF/developer.crt"]
+    if signed:
+        miss = [n for n in sig_need if n not in names]
+        if miss:
+            raise RuntimeError("签名包缺少：%s" % ", ".join(miss))
+        sig = json.loads(members["META-INF/signature.json"].size and
+                         _read_member(path, "META-INF/signature.json").decode("utf-8"))
+        if sig.get("algorithm") != "RSA-SHA256":
+            raise RuntimeError("签名算法异常：%s" % sig.get("algorithm"))
+    else:
+        if any(n in names for n in sig_need):
+            print("  提示：检测到签名元数据（该包由 fnpack 签名）")
+    # 官方 fnpack 产出的脚本权限为 0666（框架以 bash <script> 方式调用，不依赖执行位），
+    # 自研包沿用同一约定，避免两种产线在设备上的行为不一致
+    mode = oct(members["cmd/main"].mode & 0o777)
+    if mode not in ("0o755", "0o666"):
+        raise RuntimeError("cmd/main 权限异常：%s" % mode)
     with tarfile.open(str(path), "r:gz") as tf:
         inner_bytes = tf.extractfile("app.tgz").read()
     with tarfile.open(fileobj=io.BytesIO(inner_bytes), mode="r:gz") as inner:
@@ -356,11 +425,18 @@ def main():
     ap.add_argument("--file", help="校验指定 fpk 路径")
     ap.add_argument("--refresh-icons", action="store_true",
                     help="用 assets/ipamlogo.png 重建全部图标（需 ImageMagick）")
+    ap.add_argument("--sign", action="store_true",
+                    help="用官方 fnpack 生成签名包（上架必须），输出 IPAM-<version>-signed.fpk")
+    ap.add_argument("--fnpack", help="fnpack 可执行文件路径（默认从 PATH 查找）")
+    ap.add_argument("--signed-out", help="签名包输出路径（默认 IPAM-<version>-signed.fpk）")
     args = ap.parse_args()
     try:
         if args.refresh_icons:
             refresh_icons()
-        if args.check:
+        if args.sign:
+            out = build_signed(fnpack=args.fnpack, out=args.signed_out)
+            check(out, signed=True)
+        elif args.check:
             check(args.file)
         else:
             out = build(args.version)

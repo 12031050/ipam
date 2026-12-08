@@ -11,9 +11,19 @@ PID_FILE="$PKGVAR/ipam.pid"
 RUN_LOG="$PKGVAR/ipam.log"
 SERVER="$APPDEST/server/server.py"
 
+# 官方运行时优先（install_dep_apps=python312），系统 python3 兜底。
+# 官方运行时 bin 必须显式加入 PATH，子进程才能找到解释器。
 find_python() {
-    for p in /var/apps/python312/target/bin/python3 /usr/bin/python3 /usr/local/bin/python3; do
-        if [ -x "$p" ]; then echo "$p"; return 0; fi
+    local p
+    for p in /var/apps/python312/target/bin/python3 \
+             /var/apps/python311/target/bin/python3 \
+             /usr/bin/python3 /usr/local/bin/python3; do
+        if [ -x "$p" ]; then
+            PATH="/var/apps/python312/target/bin:/var/apps/python311/target/bin:$PATH"
+            export PATH
+            echo "$p"
+            return 0
+        fi
     done
     command -v python3 2>/dev/null && return 0
     return 1
@@ -49,12 +59,15 @@ case "${1:-}" in
         PY=$(find_python) || fail "未找到 Python 3 运行环境，请安装飞牛应用中心的 Python 运行时。"
         [ -f "$SERVER" ] || fail "服务文件不存在：$SERVER"
         mkdir -p "$PKGVAR"
-        if is_running; then exit 0; fi
+        if is_running; then echo "IPAM: 服务已在运行"; exit 0; fi
         cd "$APPDEST/server" || fail "无法进入应用目录：$APPDEST/server"
+        # 守护进程的运行时输出必须落文件（stdout 已被框架收走），
+        # 启动/失败等关键信息同时输出到 stdout 由框架收集
         IPAM_PORT="$PORT" IPAM_HOST="0.0.0.0" IPAM_APPDEST="$APPDEST" \
             nohup "$PY" -u "$SERVER" >> "$RUN_LOG" 2>&1 &
         echo $! > "$PID_FILE"
         wait_ready "$PY" || fail "服务启动失败，请查看日志：$RUN_LOG"
+        echo "IPAM: 服务已启动（端口 $PORT）"
         exit 0
         ;;
     stop)
