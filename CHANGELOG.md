@@ -2,6 +2,30 @@
 
 本项目版本号同时记录在 `manifest` 的 `version`、`app/server/core.py` 的 `APP_VERSION` 与服务启动默认值中，发布时三处需保持一致。
 
+## 1.0.10（2026-12-10）
+
+### 改为统一网关访问（修复白屏）
+
+- **根因**：旧版是端口服务（`http://内网IP:8765` iframe），通过 HTTPS 域名或 fn Connect 远程访问时，浏览器把 http iframe 当作混合内容拦截，表现为灰屏 + 破损图标。用户本机内网 HTTP 访问正常，所以难以复现。
+- **修复**：入口改 `gatewayPrefix=/app/fnos-ipam` + `gatewaySocket=app.sock`；`cmd/main` 启动服务监听 Unix Socket 并注入 `IPAM_BASE`；前端 `api()` 改用基于路径的绝对前缀（避免 `/app/xxx` 无尾斜杠时相对路径解析到 `/app/api/`）；`ThreadingUnixServer` 显式用 `AF_UNIX` 建 socket。
+- manifest 去掉 `service_port` 与 `checkport`，不再占用 8765。
+- **真机验证**：在 fnOS 设备安装测试包，入口 `/app/fnos-ipam-test/` 正常显示登录页，网关能正确转发 `/api/ping`（返回 `initialized=true`），登录成功进入主界面。HTTPS(5667) 访问正常。
+
+### 修复安装向导账号密码失效
+
+两个场景均已复现并修复：
+
+1. **零用户假成功**：未提供 `wizard_password` 时 `install_callback` 走 else 分支只建表、不建账号，退出码 0，装完任何密码都登不上。改为明确 `fail` 并把原因写入 `TRIM_TEMP_LOGFILE`。
+2. **旧用户跳过**：`init_admin` 原用 `SELECT id FROM users LIMIT 1`，只要库里有任意用户就跳过，导致重装/升级时向导新密码被静默忽略。改为按 `username` 精确匹配：同名重置密码并确认 admin 角色与启用状态，不同名新增。
+
+### 向导移除开源地址
+
+`wizard/install` 与 `wizard/config` 删除 `wizard_source_url` 字段，`cmd/*_callback` 同步移除映射；后台 `source_url` 字段保留兼容旧配置，界面不再渲染。
+
+### 验证
+
+测试包真机全流程通过；本地复现两个账号失败场景并确认修复；9 个脚本 `bash -n`、7 个 JSON、`py_compile`、`node --check` 全过；包内改造点逐项核对，签名指纹匹配。
+
 ## 1.0.9（2026-12-08）
 
 ### 登录页版权区精简为单行

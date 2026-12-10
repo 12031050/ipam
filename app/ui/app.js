@@ -17,6 +17,12 @@ const fmt = (n) => Number(n || 0).toLocaleString('zh-CN');
 
 const REQUEST_TIMEOUT = 20000;
 
+/* 网关模式下用绝对路径，避免 /app/xxx 无尾斜杠时相对路径解析到 /app/api/ */
+const API_BASE = (function () {
+  const m = location.pathname.match(/^(\/app\/[^/]+)\//);
+  return m ? m[1] + '/' : '';
+})();
+
 async function api(method, path, body) {
   const opt = { method, credentials: 'same-origin', headers: {} };
   if (body !== undefined) {
@@ -32,7 +38,7 @@ async function api(method, path, body) {
   }
   let res;
   try {
-    res = await fetch('api/' + path.replace(/^\//, ''), opt);
+    res = await fetch(API_BASE + 'api/' + path.replace(/^\//, ''), opt);
   } catch (e) {
     if (e && e.name === 'AbortError') throw new Error('请求超时，请确认应用服务正在运行后刷新页面');
     throw new Error('无法连接应用服务，请检查服务是否已启动');
@@ -816,7 +822,7 @@ function renderImportExport() {
         };
         if ($('#fixCsv')) $('#fixCsv').onclick = async () => {
           try {
-            const blob = await fetch('api/import_csv/fix', {
+            const blob = await fetch(API_BASE + 'api/import_csv/fix', {
               method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ rows: d.rows, kind: $('#importKind').value })
             }).then(r => r.blob());

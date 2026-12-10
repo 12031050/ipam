@@ -4,9 +4,10 @@
       "title": "IP 地址管理",
       "icon": "images/icon_{0}.png",
       "type": "iframe",
-      "protocol": "http",
-      "port": "8765",
-      "url": "/",
+      "protocol": "",
+      "gatewayPrefix": "/app/fnos-ipam",
+      "gatewaySocket": "app.sock",
+      "url": "/app/fnos-ipam/",
       "allUsers": true
     }
   }

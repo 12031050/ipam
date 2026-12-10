@@ -8,8 +8,14 @@
         "label": "管理员账号",
         "initValue": "admin",
         "rules": [
-          { "required": true, "message": "请填写管理员账号" },
-          { "pattern": "^[A-Za-z0-9_.@-]{2,32}$", "message": "仅支持 2-32 位字母、数字、._@-" }
+          {
+            "required": true,
+            "message": "请填写管理员账号"
+          },
+          {
+            "pattern": "^[A-Za-z0-9_.@-]{2,32}$",
+            "message": "仅支持 2-32 位字母、数字、._@-"
+          }
         ]
       },
       {
@@ -17,8 +23,14 @@
         "field": "wizard_password",
         "label": "初始登录密码",
         "rules": [
-          { "required": true, "message": "请设置初始密码" },
-          { "min": 6, "message": "密码至少 6 位" }
+          {
+            "required": true,
+            "message": "请设置初始密码"
+          },
+          {
+            "min": 6,
+            "message": "密码至少 6 位"
+          }
         ]
       },
       {
@@ -51,20 +63,14 @@
       },
       {
         "type": "text",
-        "field": "wizard_source_url",
-        "label": "开源地址",
-        "initValue": "https://github.com/12031050/ipam.git",
-        "rules": [
-          { "max": 200, "message": "地址不能超过 200 个字符" }
-        ]
-      },
-      {
-        "type": "text",
         "field": "wizard_app_name",
         "label": "应用显示名称",
         "initValue": "IP 地址管理",
         "rules": [
-          { "max": 60, "message": "名称不能超过 60 个字符" }
+          {
+            "max": 60,
+            "message": "名称不能超过 60 个字符"
+          }
         ]
       },
       {

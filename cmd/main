@@ -6,7 +6,9 @@ set -u
 LOG_FILE="${TRIM_TEMP_LOGFILE:-/dev/null}"
 APPDEST="${TRIM_APPDEST:-/var/apps/fnos-ipam/target}"
 PKGVAR="${TRIM_PKGVAR:-/var/apps/fnos-ipam/var}"
-PORT="${TRIM_SERVICE_PORT:-8765}"
+# 网关模式：服务监听 target 下的 Unix Socket，不走独立端口
+SOCKET="$APPDEST/app.sock"
+BASE="/app/fnos-ipam"
 PID_FILE="$PKGVAR/ipam.pid"
 RUN_LOG="$PKGVAR/ipam.log"
 SERVER="$APPDEST/server/server.py"
@@ -46,7 +48,7 @@ wait_ready() {
     local py="$1" i
     for i in $(seq 1 40); do
         if ! is_running; then return 1; fi
-        if "$py" -c "import socket,sys;s=socket.socket();s.settimeout(0.3);sys.exit(0 if s.connect_ex(('127.0.0.1',$PORT))==0 else 1)" 2>/dev/null; then
+        if [ -S "$SOCKET" ] && "$py" -c "import socket,sys;s=socket.socket(socket.AF_UNIX);s.settimeout(0.3);s.connect('$SOCKET');s.close()" 2>/dev/null; then
             return 0
         fi
         sleep 0.25
@@ -63,11 +65,12 @@ case "${1:-}" in
         cd "$APPDEST/server" || fail "无法进入应用目录：$APPDEST/server"
         # 守护进程的运行时输出必须落文件（stdout 已被框架收走），
         # 启动/失败等关键信息同时输出到 stdout 由框架收集
-        IPAM_PORT="$PORT" IPAM_HOST="0.0.0.0" IPAM_APPDEST="$APPDEST" \
+        rm -f "$SOCKET"
+        IPAM_APPDEST="$APPDEST" IPAM_SOCKET_PATH="$SOCKET" IPAM_BASE="$BASE" \
             nohup "$PY" -u "$SERVER" >> "$RUN_LOG" 2>&1 &
         echo $! > "$PID_FILE"
         wait_ready "$PY" || fail "服务启动失败，请查看日志：$RUN_LOG"
-        echo "IPAM: 服务已启动（端口 $PORT）"
+        echo "IPAM: 网关服务已启动（$BASE → $SOCKET）"
         exit 0
         ;;
     stop)
@@ -85,6 +88,7 @@ case "${1:-}" in
         fi
         # PID 文件丢失时的兜底：按服务脚本绝对路径清理残留进程
         pkill -f "$SERVER" 2>/dev/null || true
+        rm -f "$SOCKET"
         exit 0
         ;;
     status)

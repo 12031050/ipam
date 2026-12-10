@@ -13,7 +13,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 
-APP_VERSION = "1.0.9"
+APP_VERSION = "1.0.10"
 PBKDF2_ROUNDS = 200000
 SESSION_DAYS = 7
 DEFAULT_PORT = 8765
@@ -220,19 +220,32 @@ def init_db(cfg):
 
 
 def init_admin(cfg, username, password):
-    """安装向导调用：创建初始管理员；已存在用户时不覆盖。"""
+    """安装向导调用：确保向导指定的管理员账号可用。
+
+    幂等规则（按用户名精确匹配，不再「有任意用户就跳过」）：
+    - 同名用户已存在 → 用向导密码重置其密码，并确认 admin 角色与启用状态。
+      这样旧版本升级或重装时，向导新设的密码才会生效。
+    - 用户名不存在 → 新建管理员。
+    """
     username = (username or "admin").strip()
     if len(username) < 2 or len(username) > 32:
         raise ValueError("用户名长度需为 2-32 个字符")
     if len(password or "") < 6:
         raise ValueError("初始密码至少 6 位")
+    hashed = hash_password(password)
     with db(cfg, write=True) as conn:
-        row = conn.execute("SELECT id FROM users LIMIT 1").fetchone()
+        row = conn.execute("SELECT id FROM users WHERE username=?", (username,)).fetchone()
         if row:
+            # 同名账号：重置密码，确保角色与启用状态（向导密码优先生效）
+            conn.execute(
+                "UPDATE users SET password_hash=?, role='admin', is_active=1 WHERE id=?",
+                (hashed, row["id"]))
+            conn.execute("INSERT INTO audit_logs(id,action,detail,operator,created_at) VALUES(?,?,?,?,?)",
+                         (new_id(), "初始化", "按安装向导重置管理员密码", username, now()))
             return False
         conn.execute(
             "INSERT INTO users(id,username,password_hash,role,is_active,created_at) VALUES(?,?,?,?,1,?)",
-            (new_id(), username, hash_password(password), "admin", now()))
+            (new_id(), username, hashed, "admin", now()))
         conn.execute("INSERT INTO audit_logs(id,action,detail,operator,created_at) VALUES(?,?,?,?,?)",
                      (new_id(), "初始化", "创建初始管理员账号", username, now()))
     return True

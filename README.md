@@ -14,24 +14,24 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 当前版本 | **1.0.9** |
-| 安装包 | **`IPAM-1.0.9.fpk`**（手动安装）<br>**`IPAM-1.0.9-signed.fpk`**（官方 fnpack 签名包，用于上架） |
-| 文件大小 | 手动安装包 241.8 KB（247,621 字节）<br>签名包 170.2 KB（174,245 字节） |
-| SHA-256（手动安装包） | `689c5dfab142788142fae44b6ebb80b8c4a1b864c6eb8ee311b8c28f98cae2b6` |
-| SHA-256（签名包） | `99eb99db323ec09766733f30f91737be9bf2f9c11a489bc8c36a69e3c2701fa0` |
+| 当前版本 | **1.0.10** |
+| 安装包 | **`IPAM-1.0.10.fpk`**（手动安装）<br>**`IPAM-1.0.10-signed.fpk`**（官方 fnpack 签名包，用于上架） |
+| 文件大小 | 手动安装包 242.1 KB（247,950 字节）<br>签名包 170.5 KB（174,569 字节） |
+| SHA-256（手动安装包） | `68b738e8cbd936a70366ce87d9472a6dd734c407f843164a46ee117630653760` |
+| SHA-256（签名包） | `a9f4ef32eaa75f422d189e9567931c1e2e15919b0fe8dea5f7e345afa603ed69` |
 | 适用平台 | 飞牛 fnOS ≥ 1.2.0（all 架构），需系统 Python 3.8+ |
 | 注册包名 | **`fnos-ipam`**（与包内 `manifest` 的 `appname` 一致，上架必填） |
-| 服务端口 | `8765` |
+| 访问方式 | **统一网关** `/app/fnos-ipam`（不占用独立端口，HTTPS / fn Connect 远程可访问） |
 
 **直接下载地址（推荐，点击即可下载）：**
 
-> ### 👉 https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.9.fpk
+> ### 👉 https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10.fpk
 
 其他入口：
 
-- [仓库内安装包文件](IPAM-1.0.9.fpk)（在 GitHub 文件列表中打开后点 `Download raw file`）
-- [签名包 IPAM-1.0.9-signed.fpk](IPAM-1.0.9-signed.fpk)（上架提交用，含官方签名）
-- [Tags / Releases](https://github.com/12031050/ipam/releases)：已推送 `v1.0.9` 标签，后续版本将在此发布
+- [仓库内安装包文件](IPAM-1.0.10.fpk)（在 GitHub 文件列表中打开后点 `Download raw file`）
+- [签名包 IPAM-1.0.10-signed.fpk](IPAM-1.0.10-signed.fpk)（上架提交用，含官方签名）
+- [Tags / Releases](https://github.com/12031050/ipam/releases)：已推送 `v1.0.10` 标签，后续版本将在此发布
 - 历史版本与变更说明见 [CHANGELOG.md](CHANGELOG.md)
 
 获取源码：
@@ -44,8 +44,8 @@ cd ipam
 下载后可校验完整性（在飞牛 SSH 终端或本机执行）：
 
 ```bash
-sha256sum IPAM-1.0.9.fpk
-# 期望输出：689c5dfab142788142fae44b6ebb80b8c4a1b864c6eb8ee311b8c28f98cae2b6
+sha256sum IPAM-1.0.10.fpk
+# 期望输出：68b738e8cbd936a70366ce87d9472a6dd734c407f843164a46ee117630653760
 ```
 
 ---
@@ -84,6 +84,13 @@ IPAM 是一套运行在**飞牛 fnOS（NAS）**上的 IP 地址与资产台账�
 ## 🆕 更新日志
 
 > 完整历史见 [CHANGELOG.md](CHANGELOG.md)，这里列最近几个较重要的版本。
+
+### 1.0.10（2026-12-10）
+
+- **修复白屏（真机验证通过）**：入口从端口服务改为**统一网关** `/app/fnos-ipam`，服务监听 Unix Socket `target/app.sock`，不再占用 8765 端口。HTTPS 与 fn Connect 远程访问均可正常打开，根因是旧版 `http://内网IP:8765` iframe 在 HTTPS 页面被浏览器拦截为混合内容。
+- **修复「安装时设的账号密码登不上」**：`init_admin` 改为按用户名精确匹配——同名重置密码、不同名新增；旧版「有任意用户就跳过」导致重装/升级时向导新密码被静默忽略。
+- **修复「安装假成功但零用户」**：安装未提供向导密码时明确失败并写入框架日志，不再静默建空库。
+- 安装/配置向导移除「开源地址」输入项（界面此前已不展示）。
 
 ### 1.0.9（2026-12-08）
 
@@ -135,48 +142,45 @@ v1.0.6 起页面会直接显示失败原因（启动占位层 + 8 秒看门狗�
 
 ```bash
 # 1. 服务是否在运行（0=运行中，3=未运行）
-bash /var/apps/IPAM/target/cmd/main status; echo "退出码=$?"
+bash /var/apps/fnos-ipam/cmd/main status; echo "退出码=$?"
 
 # 2. 看启动日志（最常见的失败原因都记在这里）
-tail -n 50 /var/apps/IPAM/var/ipam.log
+tail -n 50 /var/apps/fnos-ipam/var/ipam.log
 
-# 3. 端口是否在监听
-ss -lntp | grep 8765
+# 3. Unix Socket 是否监听（统一网关模式，不再是 TCP 端口）
+ss -xl | grep fnos-ipam
+ls -l /var/apps/fnos-ipam/target/app.sock
 
-# 4. 服务端本地是否正常返回页面
-curl -s -o /dev/null -w 'HTTP %{http_code}\n' http://127.0.0.1:8765/
-
-# 5. Python 运行时是否存在
-/usr/bin/python3 -V
+# 4. Python 运行时是否存在
+/var/apps/python312/target/bin/python3 -V
 ```
 
 对照结论：
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| `status` 退出码 3，日志有「未找到 Python 3 运行环境」 | 系统缺 Python 运行时 | 安装飞牛应用中心的 Python 运行时，或在应用中心点「启动」重试 |
-| 第 4 步非 200 | 服务未启动或端口被占用 | 换端口需重装；否则看第 2 步日志 |
-| 第 4 步 200，但桌面窗口仍白 | 浏览器拦截了 iframe（常见于通过 HTTPS / fn Connect 域名访问，而应用走 `http://内网IP:8765`） | 先在浏览器新标签直接打开 `http://<NAS内网IP>:8765` 验证；能打开即确认为混合内容拦截，改用内网 IP 访问飞牛桌面，或等待统一网关版本 |
+| `status` 退出码 3，日志有「未找到 Python 3 运行环境」 | 系统缺 Python 运行时 | 在应用中心安装 Python 3.12 依赖，或点「启动」重试 |
+| 第 3 步没有 socket | 服务未启动 | 看第 2 步日志 |
+| 桌面窗口灰屏 / 破损图标（旧版端口模式） | HTTPS / fn Connect 下浏览器拦截 `http://内网IP:8765` iframe | **1.0.10 已改为统一网关，升级后不再出现**；若仍出现请确认装的是 1.0.10 |
 | 页面显示「加载超时」 | `app.js` 未加载或被拦截 | 强制刷新（Ctrl+F5）；仍失败请附上该提示 |
 
 ---
 
 ## 安装到飞牛 fnOS
 
-1. 从上面的地址下载 `IPAM-1.0.9.fpk`。
+1. 从上面的地址下载 `IPAM-1.0.10.fpk`。
 2. 打开飞牛桌面 **应用中心 → 手动安装（或「安装第三方应用」）**，上传该 `.fpk`。
-3. 按安装向导设置**管理员账号与初始密码**；作者、邮箱、QQ群、开源地址已预填，可保持默认（其中开源地址仅写入配置，应用界面不再展示）。
-4. 安装完成后，点击桌面图标，或浏览器访问 `http://<NAS_IP>:8765`，用第 3 步的账号登录。
+3. 按安装向导设置**管理员账号与初始密码**（必填，未填会明确报错）；作者、邮箱、QQ群已预填，可保持默认。
+4. 安装完成后，点击桌面图标，或浏览器访问 `https://<NAS_IP>:5667/app/fnos-ipam/`，用第 3 步的账号登录。
 
 数据位置（升级 / 卸载不会误删业务数据）：
 
 ```
-/var/apps/IPAM/target/   应用源码（ui/、server/、branding.json）
-/var/apps/IPAM/etc/      配置：branding.json
-/var/apps/IPAM/var/      数据：ipam.db、backups/、exports/、日志与 PID
+/var/apps/fnos-ipam/target/   应用源码（ui/、server/、branding.json）
+/var/apps/fnos-ipam/etc/      配置：branding.json
+/var/apps/fnos-ipam/var/      数据：ipam.db、backups/、exports/、日志与 PID
 ```
 
-> ⚠️ 端口固定为 `8765`，向导不提供改端口，避免桌面图标指向与服务监听不一致。安装前请确认该端口未被占用。
 >
 > 若应用中心对包签名/结构校验报错，可在飞牛设备上用官方工具重新打包：`fnpack build -d <源码目录>`。
 
@@ -214,12 +218,13 @@ IPAM/
 ├── README.md                 ← 本文件
 ├── CHANGELOG.md                 版本历史
 ├── LICENSE                      许可与免责声明
-├── manifest                     fnOS 应用元信息（appname=fnos-ipam、版本、端口、维护者）
+├── manifest                     fnOS 应用元信息（appname=fnos-ipam、版本、网关、维护者）
 ├── branding.json                品牌信息（作者 / 邮箱 / QQ群 / 开源地址 / 免责声明）
 ├── build_fpk.py                  纯 Python 打包器（生成 .fpk）
 ├── ICON.PNG / ICON_256.PNG       应用图标 64 / 256
-├── IPAM-1.0.9.fpk               ← 手动安装用成品包
-├── IPAM-1.0.9-signed.fpk        ← fnpack 签名包（上架应用中心用）
+├── IPAM-1.0.10.fpk               ← 手动安装用成品包
+├── IPAM-1.0.10-signed.fpk        ← fnpack 签名包（上架应用中心用）
+├── IPAM-1.0.10-signed.fpk        ← fnpack 签名包（上架应用中心用）
 ├── assets/ipamlogo.png           Logo 源图（透明底 RGBA）
 ├── app/
 │   ├── ui/                       index.html / app.js / style.css / config / images/
@@ -247,7 +252,7 @@ IPAM/
 ```bash
 python build_fpk.py              # 生成 IPAM-<version>.fpk（手动安装用）
 python build_fpk.py --check      # 校验已有安装包结构
-python build_fpk.py --version 1.0.9   # 指定版本号并同步 manifest
+python build_fpk.py --version 1.0.10   # 指定版本号并同步 manifest
 python build_fpk.py --sign --fnpack /path/to/fnpack   # 生成官方 fnpack 签名包（上架用）
 ```
 
@@ -271,7 +276,7 @@ fnpack cert status                                             # 确认证书有
 
 ## 🛒 上架飞牛应用中心
 
-**当前状态**：v1.0.7 已完成合规改造并用官方 fnpack 签名，`IPAM-1.0.9-signed.fpk` 可直接提交。
+**当前状态**：v1.0.7 已完成合规改造并用官方 fnpack 签名，`IPAM-1.0.10-signed.fpk` 可直接提交。
 
 已就绪项：
 - ✅ 官方 fnpack 签名（RSA-SHA256，证书有效期至 2027-12-04）

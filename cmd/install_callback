@@ -62,8 +62,7 @@ except (OSError, ValueError, IndexError):
 mapping = {
     "app_name": "wizard_app_name", "owner_name": "wizard_owner_name",
     "contact_email": "wizard_contact_email", "contact": "wizard_contact",
-    "source_url": "wizard_source_url",
-}
+    }
 for key, envname in mapping.items():
     val = os.environ.get(envname, "").strip()
     if val:
@@ -81,18 +80,14 @@ PYEOF
 
 # 2) 初始化数据库与管理员（密码经 stdin 传入，不写入任何配置文件）
 # 日志统一输出到 stdout/stderr，由框架收集安装流程日志，不单独维护日志文件
-if [ -n "${wizard_password:-}" ]; then
-    printf '%s' "$wizard_password" | \
-        IPAM_APPDEST="$APPDEST" TRIM_PKGVAR="$PKGVAR" TRIM_PKGETC="$PKGETC" \
-        "$PY" "$SERVER" --init --admin "${wizard_admin:-admin}" --password-stdin
-    [ $? -eq 0 ] || fail "初始化管理员账号失败。"
-else
-    # cd 进 server 目录后用相对导入，避免路径含空格或特殊字符时拼接出错
-    cd "$APPDEST/server" || fail "无法进入应用目录：$APPDEST/server"
-    IPAM_APPDEST="$APPDEST" TRIM_PKGVAR="$PKGVAR" TRIM_PKGETC="$PKGETC" \
-        "$PY" -c "from core import Config, init_db; init_db(Config())"
-    [ $? -eq 0 ] || fail "初始化数据库失败。"
+if [ -z "${wizard_password:-}" ]; then
+    # 绝不能静默建成零用户库：那样安装显示成功但任何账号都登不上。
+    # 命令行安装未带向导变量时明确失败，把原因写入框架日志。
+    fail "未提供初始管理员密码，无法完成安装。请在应用中心安装并填写向导，或用 -e 传入 wizard_password。"
 fi
-
+printf '%s' "$wizard_password" | \
+    IPAM_APPDEST="$APPDEST" TRIM_PKGVAR="$PKGVAR" TRIM_PKGETC="$PKGETC" \
+    "$PY" "$SERVER" --init --admin "${wizard_admin:-admin}" --password-stdin
+[ $? -eq 0 ] || fail "初始化管理员账号失败。"
 echo "IPAM: 安装完成"
 exit 0

@@ -163,10 +163,12 @@ class ThreadingTCPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
 class ThreadingUnixServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     # Windows 无 AF_UNIX，仅在 fnOS/Linux 上实例化该类
-    address_family = getattr(socket, "AF_UNIX", socket.AF_INET)
+    address_family = socket.AF_UNIX
 
     def server_bind(self):
-        socketserver.TCPServer.server_bind(self)
+        # 显式用 AF_UNIX 创建 socket，避免继承 HTTPServer 的 AF_INET
+        self.socket = socket.socket(self.address_family, socket.SOCK_STREAM)
+        self.socket.bind(self.server_address)
         self.server_name = "localhost"
         self.server_port = 0
 
@@ -187,7 +189,7 @@ def run_server(cfg):
         srv = ThreadingUnixServer(cfg.socket_path, handler)
         os.chmod(cfg.socket_path, 0o660)
         print("IPAM %s listening on unix socket %s (base=%s)" % (
-            os.environ.get("IPAM_VERSION", "1.0.9"), cfg.socket_path, base or "/"), flush=True)
+            os.environ.get("IPAM_VERSION", "1.0.10"), cfg.socket_path, base or "/"), flush=True)
     else:
         srv = ThreadingTCPServer((cfg.host, cfg.port), handler)
         print("IPAM listening on http://%s:%s (base=%s)" % (cfg.host, cfg.port, base or "/"), flush=True)

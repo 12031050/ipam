@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IP 地址管理</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="images/icon_64.png">
+</head>
+<body>
+
+<!-- 启动占位：任何脚本异常 / 资源 404 / 请求超时都会停在这里显示原因，
+     避免整页纯白、用户完全无法判断出了什么问题 -->
+<div id="bootScreen" class="boot-screen">
+  <img class="boot-mark" src="images/icon_64.png" alt="">
+  <div class="boot-title">正在启动 IP 地址管理…</div>
+  <div class="boot-hint" id="bootHint">首次打开需要初始化数据库，请稍候</div>
+  <noscript><div class="boot-err">浏览器已禁用 JavaScript，本应用无法运行。请允许 JavaScript 后刷新页面。</div></noscript>
+</div>
+
+<div id="loginScreen" class="login-screen" hidden>
+  <div class="login-card">
+    <img class="login-mark" src="images/icon_64.png" alt="IPAM Logo">
+    <h1 id="loginTitle">IP 地址管理</h1>
+    <p class="login-sub">本地部署 · 数据保存在 NAS · 请登录后使用</p>
+    <form id="loginForm" autocomplete="off">
+      <label>账号<input type="text" id="loginUser" required autocomplete="username" placeholder="请输入账号"></label>
+      <label>密码<input type="password" id="loginPass" required autocomplete="current-password" placeholder="请输入密码"></label>
+      <p class="login-error" id="loginError" hidden></p>
+      <button type="submit" class="btn btn-primary btn-block">登录</button>
+    </form>
+    <p class="login-foot" id="loginFoot"></p>
+    <p class="login-foot" id="loginCopyright"></p>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <img class="brand-mark" src="images/icon_64.png" alt="IPAM Logo">
+      <div class="brand-text"><strong id="brandName">IP 地址管理</strong><small>IP AM</small></div>
+    </div>
+    <nav id="nav"></nav>
+    <div class="sidebar-foot">
+      <span id="sideUser">—</span>
+      <button class="link-btn" id="btnLogout">退出</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-toggle" id="menuToggle" aria-label="菜单">☰</button>
+      <h2 id="pageTitle">仪表盘</h2>
+      <div class="topbar-right">
+        <input type="search" id="globalSearch" class="global-search" placeholder="搜索 IP / 设备 / MAC…" autocomplete="off">
+        <button class="icon-btn" id="btnTheme" title="切换主题">◐</button>
+        <span class="top-user" id="topUser">—</span>
+      </div>
+    </header>
+    <main id="view" class="view"></main>
+  </div>
+</div>
+
+<div id="modalOverlay" class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head"><h3 id="modalTitle">标题</h3><button class="icon-btn" id="modalClose" aria-label="关闭">×</button></div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-foot" id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+
+<script src="app.js"></script>
+<script>
+/* 独立于 app.js 的看门狗：即使 app.js 404、语法不兼容或被拦截，也能给出可读提示 */
+(function () {
+  var el = document.getElementById('bootHint');
+  window.__ipamBootTimer = setTimeout(function () {
+    if (window.__ipamReady || !el) return;
+    el.className = 'boot-err';
+    el.textContent = '加载超时：界面脚本没有正常初始化。请先按 F5 刷新；若仍无效，说明应用服务未运行或页面被浏览器拦截，请把这段提示反馈给作者。';
+  }, 8000);
+})();
+</script>
+</body>
+</html>

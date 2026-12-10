@@ -53,8 +53,7 @@ for source in (sys.argv[2] if len(sys.argv) > 2 else "", path):
 mapping = {
     "app_name": "wizard_app_name", "owner_name": "wizard_owner_name",
     "contact_email": "wizard_contact_email", "contact": "wizard_contact",
-    "source_url": "wizard_source_url",
-}
+    }
 for key, envname in mapping.items():
     val = os.environ.get(envname, "").strip()
     if val:
