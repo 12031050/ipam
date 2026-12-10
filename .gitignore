@@ -39,3 +39,10 @@ IP地址管理网页版V1.3/
 _repro_a.fpk
 _prev_unsigned.fpk
 _prev_signed.fpk
+
+# ---- 排障/验证临时解包目录（不入库）----
+.diag/
+.gw/
+.ipam-*/
+.ipam-final*/
+.fnpack-dbg/
