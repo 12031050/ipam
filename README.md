@@ -23,9 +23,9 @@
 | 注册包名 | **`fnos-ipam`**（与包内 `manifest` 的 `appname` 一致，上架必填） |
 | 访问方式 | **统一网关** `/app/fnos-ipam`（不占用独立端口，HTTPS / fn Connect 远程可访问） |
 
-**直接下载地址（推荐，点击即可下载）：**
+**直接下载地址（推荐，点击即可下载签名版）：**
 
-> ### 👉 https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10.fpk
+> ### 👉 https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10-signed.fpk
 
 其他入口：
 
@@ -44,8 +44,8 @@ cd ipam
 下载后可校验完整性（在飞牛 SSH 终端或本机执行）：
 
 ```bash
-sha256sum IPAM-1.0.10.fpk
-# 期望输出：68b738e8cbd936a70366ce87d9472a6dd734c407f843164a46ee117630653760
+sha256sum IPAM-1.0.10-signed.fpk
+# 期望输出：a9f4ef32eaa75f422d189e9567931c1e2e15919b0fe8dea5f7e345afa603ed69
 ```
 
 ---
@@ -168,7 +168,7 @@ ls -l /var/apps/fnos-ipam/target/app.sock
 
 ## 安装到飞牛 fnOS
 
-1. 从上面的地址下载 `IPAM-1.0.10.fpk`。
+1. 从上面的地址下载 `IPAM-1.0.10-signed.fpk`（签名版，手动安装同样可用）。
 2. 打开飞牛桌面 **应用中心 → 手动安装（或「安装第三方应用」）**，上传该 `.fpk`。
 3. 按安装向导设置**管理员账号与初始密码**（必填，未填会明确报错）；作者、邮箱、QQ群已预填，可保持默认。
 4. 安装完成后，点击桌面图标，或浏览器访问 `https://<NAS_IP>:5667/app/fnos-ipam/`，用第 3 步的账号登录。
@@ -224,7 +224,6 @@ IPAM/
 ├── ICON.PNG / ICON_256.PNG       应用图标 64 / 256
 ├── IPAM-1.0.10.fpk               ← 手动安装用成品包
 ├── IPAM-1.0.10-signed.fpk        ← fnpack 签名包（上架应用中心用）
-├── IPAM-1.0.10-signed.fpk        ← fnpack 签名包（上架应用中心用）
 ├── assets/ipamlogo.png           Logo 源图（透明底 RGBA）
 ├── app/
 │   ├── ui/                       index.html / app.js / style.css / config / images/
@@ -276,7 +275,7 @@ fnpack cert status                                             # 确认证书有
 
 ## 🛒 上架飞牛应用中心
 
-**当前状态**：v1.0.7 已完成合规改造并用官方 fnpack 签名，`IPAM-1.0.10-signed.fpk` 可直接提交。
+**当前状态**：v1.0.10 已完成统一网关改造与账号修复，并用官方 fnpack 签名，`IPAM-1.0.10-signed.fpk` 可直接提交。
 
 已就绪项：
 - ✅ 官方 fnpack 签名（RSA-SHA256，证书有效期至 2027-12-04）
