@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPAM · IP 地址管理（飞牛 fnOS 版）</title>
+<meta name="description" content="运行在飞牛 fnOS（NAS）上的 IP 地址与资产台账系统：本地部署、数据不出 NAS、零第三方运行时依赖，支持网段规划、IP 记录、资产绑定、CSV 导入导出与备份恢复。">
+<meta name="theme-color" content="#2577cf">
+<meta property="og:title" content="IPAM · IP 地址管理（飞牛 fnOS 版）">
+<meta property="og:description" content="本地部署的 IP 地址与资产台账 · 零第三方运行时依赖 · 数据全部保存在 NAS">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/icon.png">
+<link rel="icon" type="image/png" href="assets/icon.png">
+<link rel="apple-touch-icon" href="assets/icon.png">
+<style>
+  :root {
+    --bg: #f5f8fc;
+    --bg-grad-1: #e8f2fd;
+    --bg-grad-2: #f7f9fc;
+    --surface: #ffffff;
+    --surface-2: #f0f5fb;
+    --text: #0f1e30;
+    --text-2: #33465c;
+    --muted: #607289;
+    --border: #e1eaf4;
+    --border-strong: #cddcec;
+    --brand: #2577cf;
+    --brand-2: #1a5eb0;
+    --brand-soft: #e7f1fc;
+    --brand-soft-2: #d5e7fb;
+    --ok: #1a9e6a;
+    --ok-soft: #e3f6ee;
+    --warn: #c97a12;
+    --warn-soft: #fdf1dd;
+    --shadow-sm: 0 1px 2px rgba(15, 30, 48, .05), 0 2px 8px rgba(15, 30, 48, .04);
+    --shadow-lg: 0 24px 60px -18px rgba(20, 60, 110, .28), 0 8px 24px -10px rgba(20, 60, 110, .14);
+    --radius: 16px;
+    --maxw: 1120px;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0a1220;
+      --bg-grad-1: #0e2138;
+      --bg-grad-2: #0a1220;
+      --surface: #101b2d;
+      --surface-2: #15233a;
+      --text: #eaf2fb;
+      --text-2: #c3d3e5;
+      --muted: #8ea3bc;
+      --border: #1c2c44;
+      --border-strong: #29405f;
+      --brand: #4c9be8;
+      --brand-2: #7bb8f2;
+      --brand-soft: #132a44;
+      --brand-soft-2: #1a3858;
+      --ok: #3ecf8e;
+      --ok-soft: #12342a;
+      --warn: #e8a548;
+      --warn-soft: #382a14;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+      --shadow-lg: 0 28px 70px -20px rgba(0, 0, 0, .75), 0 8px 24px -12px rgba(0, 0, 0, .5);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background:
+      radial-gradient(1100px 520px at 78% -80px, var(--bg-grad-1), transparent 70%),
+      linear-gradient(180deg, var(--bg-grad-2), var(--bg) 420px);
+    color: var(--text);
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { max-width: 100%; display: block; }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- Nav ---------- */
+  .nav {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    backdrop-filter: saturate(160%) blur(14px);
+    -webkit-backdrop-filter: saturate(160%) blur(14px);
+    border-bottom: 1px solid transparent;
+    transition: border-color .2s;
+  }
+  .nav.scrolled { border-bottom-color: var(--border); }
+  .nav-inner { display: flex; align-items: center; gap: 28px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: .01em; }
+  .brand img { width: 30px; height: 30px; border-radius: 8px; box-shadow: var(--shadow-sm); }
+  .brand small { font-weight: 500; color: var(--muted); font-size: 12px; margin-left: 2px; }
+  .nav-links { display: flex; gap: 24px; margin-left: 8px; font-size: 14px; color: var(--muted); }
+  .nav-links a { transition: color .15s; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 42px; padding: 0 18px; border-radius: 10px;
+    font-size: 14px; font-weight: 600; white-space: nowrap;
+    border: 1px solid transparent; cursor: pointer;
+    transition: transform .12s ease, box-shadow .18s ease, background .18s, border-color .18s, color .18s;
+  }
+  .btn svg { width: 17px; height: 17px; flex: none; }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary {
+    background: linear-gradient(180deg, var(--brand), var(--brand-2));
+    color: #fff;
+    box-shadow: 0 8px 20px -8px rgba(37, 119, 207, .65), inset 0 1px 0 rgba(255, 255, 255, .18);
+  }
+  .btn-primary:hover { box-shadow: 0 10px 26px -8px rgba(37, 119, 207, .8), inset 0 1px 0 rgba(255, 255, 255, .18); }
+  .btn-ghost { background: var(--surface); border-color: var(--border-strong); color: var(--text); box-shadow: var(--shadow-sm); }
+  .btn-ghost:hover { border-color: var(--brand); color: var(--brand); }
+  .btn-sm { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 9px; }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 64px 0 36px; }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1.14fr); gap: 48px; align-items: center; }
+  .hero-grid > * { min-width: 0; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--brand-soft); color: var(--brand-2); border: 1px solid var(--brand-soft-2);
+  }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .hero h1 { margin: 0 0 14px; font-size: clamp(30px, 3.8vw, 44px); line-height: 1.2; letter-spacing: -.02em; font-weight: 800; }
+  .hero h1 em { font-style: normal; color: var(--brand); }
+  .hero .lead { margin: 0 0 26px; font-size: 17px; color: var(--text-2); max-width: 31em; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--muted); }
+  .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+  .hero-meta svg { width: 15px; height: 15px; color: var(--brand); }
+
+  /* ---------- App mock ---------- */
+  .mock-wrap { position: relative; perspective: 1400px; min-width: 0; }
+  .mock-glow {
+    position: absolute; inset: 8% 6% -6% 6%; border-radius: 40px;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 32%, transparent), transparent 78%);
+    filter: blur(34px); z-index: 0; opacity: .85;
+  }
+  .mock {
+    position: relative; z-index: 1;
+    background: var(--surface); border: 1px solid var(--border-strong); border-radius: 16px;
+    box-shadow: var(--shadow-lg); overflow: hidden;
+    transform: rotateY(-6deg) rotateX(2deg);
+    transform-origin: 50% 50%;
+    transition: transform .5s cubic-bezier(.2, .7, .2, 1);
+  }
+  .mock-wrap:hover .mock { transform: rotateY(0) rotateX(0); }
+  .mock-bar {
+    display: flex; align-items: center; gap: 10px;
+    height: 38px; padding: 0 14px;
+    background: var(--surface-2); border-bottom: 1px solid var(--border);
+    font-size: 11.5px; color: var(--muted);
+  }
+  .mock-dots { display: flex; gap: 6px; }
+  .mock-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--border-strong); }
+  .mock-dots i:nth-child(1) { background: #ee6a5f; }
+  .mock-dots i:nth-child(2) { background: #f4bd4f; }
+  .mock-dots i:nth-child(3) { background: #61c554; }
+  .mock-url {
+    margin: 0 auto; padding: 2px 12px; border-radius: 6px;
+    background: var(--surface); border: 1px solid var(--border);
+    font-family: var(--mono); font-size: 10.5px; color: var(--muted);
+  }
+  .mock-body { display: flex; min-height: 360px; }
+  .mock-side { width: 132px; flex: none; background: var(--surface-2); border-right: 1px solid var(--border); padding: 12px 9px; font-size: 11.5px; }
+  .mock-side-head { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--text); padding: 2px 6px 10px; font-size: 12px; }
+  .mock-side-head img { width: 18px; height: 18px; border-radius: 5px; }
+  .mock-nav { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 7px; color: var(--muted); margin-bottom: 1px; }
+  .mock-nav svg { width: 12px; height: 12px; flex: none; opacity: .8; }
+  .mock-nav.active { background: var(--brand-soft); color: var(--brand-2); font-weight: 600; }
+  .mock-main { flex: 1; min-width: 0; padding: 14px 16px; }
+  .mock-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 11px; }
+  .mock-title { font-size: 13px; font-weight: 700; }
+  .mock-sub { font-size: 10.5px; color: var(--muted); }
+  .mock-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .ms { background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px; padding: 8px 9px; }
+  .ms span { display: block; font-size: 9.5px; color: var(--muted); margin-bottom: 2px; }
+  .ms b { font-size: 15px; font-weight: 800; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .ms b small { font-size: 9.5px; font-weight: 600; color: var(--muted); margin-left: 1px; }
+  .ms.ok b { color: var(--ok); }
+  .mock-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 10px; }
+  .mcard { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 11px; min-width: 0; overflow: hidden; }
+  .mcard h5 { margin: 0 0 8px; font-size: 11px; font-weight: 700; color: var(--text-2); display: flex; justify-content: space-between; }
+  .mcard h5 em { font-style: normal; font-weight: 500; color: var(--muted); font-size: 10px; }
+  .bar { margin-bottom: 8px; }
+  .bar:last-child { margin-bottom: 0; }
+  .bar-top { display: flex; justify-content: space-between; font-size: 10px; margin-bottom: 3px; color: var(--text-2); }
+  .bar-top span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar-track { height: 5px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--brand), #5aa8ee); }
+  .bar-fill.warn { background: linear-gradient(90deg, #d98a1c, #f0b25a); }
+  .bar-fill.ok { background: linear-gradient(90deg, #1a9e6a, #4bcb92); }
+  .mtable { width: 100%; border-collapse: collapse; font-size: 10px; }
+  .mtable th { text-align: left; font-weight: 600; color: var(--muted); padding: 0 0 5px; border-bottom: 1px solid var(--border); font-size: 9.5px; }
+  .mtable td { padding: 5px 0; border-bottom: 1px dashed var(--border); color: var(--text-2); white-space: nowrap; }
+  .mtable tr:last-child td { border-bottom: 0; }
+  .mtable td:first-child { font-family: var(--mono); font-size: 9.5px; color: var(--text); }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 99px; font-size: 9px; font-weight: 600; }
+  .tag.g { background: var(--ok-soft); color: var(--ok); }
+  .tag.o { background: var(--warn-soft); color: var(--warn); }
+  .mock-caption { margin: 14px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+
+  /* ---------- Sections ---------- */
+  section { padding: 56px 0; }
+  .sec-head { text-align: center; max-width: 640px; margin: 0 auto 36px; }
+  .sec-kicker { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--brand); margin-bottom: 8px; }
+  .sec-head h2 { margin: 0 0 10px; font-size: clamp(24px, 2.8vw, 32px); letter-spacing: -.015em; font-weight: 800; }
+  .sec-head p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* ---------- Features ---------- */
+  .features { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .feat {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 20px 18px 18px; box-shadow: var(--shadow-sm);
+    transition: transform .18s ease, border-color .18s, box-shadow .18s;
+  }
+  .feat:hover { transform: translateY(-3px); border-color: var(--brand-soft-2); box-shadow: 0 14px 30px -16px rgba(20, 60, 110, .35); }
+  .feat-ico {
+    width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--brand-soft); color: var(--brand); margin-bottom: 13px;
+  }
+  .feat-ico svg { width: 20px; height: 20px; }
+  .feat h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; letter-spacing: -.005em; }
+  .feat p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  /* ---------- Release highlights ---------- */
+  .release {
+    display: grid; grid-template-columns: 0.9fr 1.35fr; gap: 0;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+    overflow: hidden; box-shadow: var(--shadow-sm);
+  }
+  .release-side {
+    padding: 30px 28px; background:
+      radial-gradient(420px 220px at 0% 0%, color-mix(in srgb, var(--brand) 18%, transparent), transparent 70%),
+      var(--surface-2);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .release-side .ver { font-size: 13px; font-weight: 700; color: var(--brand); letter-spacing: .04em; margin-bottom: 6px; }
+  .release-side h3 { margin: 0 0 8px; font-size: 24px; letter-spacing: -.015em; font-weight: 800; }
+  .release-side p { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+  .release-side .btn { align-self: flex-start; }
+  .release-body { padding: 30px 30px 28px; }
+  .rel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 13px; }
+  .rel-list li { display: flex; gap: 11px; font-size: 13.5px; color: var(--text-2); }
+  .rel-list .ic {
+    width: 22px; height: 22px; flex: none; border-radius: 7px; display: grid; place-items: center;
+    background: var(--ok-soft); color: var(--ok); margin-top: 1px;
+  }
+  .rel-list .ic svg { width: 13px; height: 13px; }
+  .rel-list b { color: var(--text); font-weight: 700; }
+
+  /* ---------- Install ---------- */
+  .install-grid { display: grid; grid-template-columns: 1.12fr .88fr; gap: 20px; align-items: start; }
+  .steps { display: grid; gap: 12px; }
+  .step {
+    display: flex; gap: 14px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow-sm);
+  }
+  .step-n {
+    width: 28px; height: 28px; flex: none; border-radius: 9px; display: grid; place-items: center;
+    background: linear-gradient(180deg, var(--brand), var(--brand-2)); color: #fff;
+    font-size: 13px; font-weight: 800; box-shadow: 0 4px 10px -4px rgba(37, 119, 207, .7);
+  }
+  .step h4 { margin: 2px 0 4px; font-size: 14.5px; font-weight: 700; }
+  .step p { margin: 0; font-size: 13px; color: var(--muted); }
+  .step code { font-family: var(--mono); font-size: 12px; background: var(--surface-2); border: 1px solid var(--border); padding: 1px 5px; border-radius: 5px; color: var(--text-2); }
+  .side-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; box-shadow: var(--shadow-sm); margin-bottom: 14px; }
+  .side-card h4 { margin: 0 0 12px; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .side-card h4 svg { width: 16px; height: 16px; color: var(--brand); }
+  .spec { display: grid; gap: 9px; font-size: 13px; }
+  .spec div { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 9px; border-bottom: 1px dashed var(--border); }
+  .spec div:last-child { padding-bottom: 0; border-bottom: 0; }
+  .spec dt, .spec span:first-child { color: var(--muted); flex: none; }
+  .spec span:last-child { color: var(--text); font-weight: 600; text-align: right; }
+  .hash-box {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 9px 10px; margin-top: 4px;
+  }
+  .hash-box code {
+    flex: 1; min-width: 0; font-family: var(--mono); font-size: 11px; line-height: 1.5;
+    color: var(--text-2); word-break: break-all; user-select: all;
+  }
+  .copy-btn {
+    flex: none; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer;
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .copy-btn:hover { color: var(--brand); border-color: var(--brand); }
+  .copy-btn svg { width: 14px; height: 14px; }
+  .copy-btn.done { color: var(--ok); border-color: var(--ok); }
+  .side-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+  .dl-alt { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12.5px; margin-top: 12px; }
+  .dl-alt a { color: var(--brand); font-weight: 600; }
+  .dl-alt a:hover { text-decoration: underline; }
+
+  /* ---------- Footer ---------- */
+  footer { border-top: 1px solid var(--border); padding: 28px 0 36px; margin-top: 24px; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; font-size: 13px; color: var(--muted); }
+  .foot-brand { display: flex; align-items: center; gap: 9px; font-weight: 600; color: var(--text-2); }
+  .foot-brand img { width: 22px; height: 22px; border-radius: 6px; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .foot-links a:hover { color: var(--brand); }
+  .foot-copy { width: 100%; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); padding-top: 14px; border-top: 1px dashed var(--border); }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 980px) {
+    .hero { padding-top: 42px; }
+    .hero-grid { grid-template-columns: 1fr; gap: 36px; }
+    .hero .lead { max-width: none; }
+    .mock { transform: none; }
+    .features { grid-template-columns: repeat(2, 1fr); }
+    .release { grid-template-columns: 1fr; }
+    .release-side { border-right: 0; border-bottom: 1px solid var(--border); }
+    .install-grid { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+  @media (max-width: 620px) {
+    .wrap { padding: 0 16px; }
+    section { padding: 42px 0; }
+    .features { grid-template-columns: 1fr; }
+    .mock-side { display: none; }
+    .mock-stats { grid-template-columns: repeat(2, 1fr); }
+    .mock-cols { grid-template-columns: minmax(0, 1fr); }
+    .hero-actions .btn { flex: 1 1 auto; }
+    .nav-cta .btn span { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SVG sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1.5"/><rect x="2" y="16" width="6" height="5" rx="1.5"/><rect x="16" y="16" width="6" height="5" rx="1.5"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h4M11 16.5h4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6M4.5 11.5v6c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-6"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3v5.5c0 4.6-3.1 7.9-7.5 9.5-4.4-1.6-7.5-4.9-7.5-9.5V6L12 3z"/><path d="M9 12l2.2 2.2L15.2 10"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 10.5L12 15l4.5-4.5M4 19.5h16"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.1c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.23 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .3.2.67.8.55A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9.5 2.5v3M14.5 2.5v3M9.5 18.5v3M14.5 18.5v3M2.5 9.5h3M2.5 14.5h3M18.5 9.5h3M18.5 14.5h3"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7a1 1 0 0 1 .7.3l7.4 7.4a1.5 1.5 0 0 1 0 2.1l-7.1 7.1a1.5 1.5 0 0 1-2.1 0l-7.4-7.4a1 1 0 0 1-.2-.8z"/><circle cx="8" cy="8" r="1.3"/></symbol>
+  <symbol id="i-vlan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="10" cy="18" r="1.6" fill="currentColor" stroke="none"/></symbol>
+</svg>
+
+<!-- ======== Nav ======== -->
+<header class="nav" id="top">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top" aria-label="IPAM 首页">
+      <img src="assets/icon.png" alt="IPAM 图标" width="30" height="30">
+      IPAM <small>for fnOS</small>
+    </a>
+    <nav class="nav-links" aria-label="页面导航">
+      <a href="#features">功能特性</a>
+      <a href="#preview">界面预览</a>
+      <a href="#changelog">更新日志</a>
+      <a href="#install">安装指南</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn btn-ghost btn-sm" href="https://github.com/12031050/ipam" target="_blank" rel="noopener">
+        <svg><use href="#i-github"/></svg><span>GitHub</span>
+      </a>
+      <a class="btn btn-primary btn-sm" href="https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10-signed.fpk">
+        <svg><use href="#i-download"/></svg><span>下载</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ======== Hero ======== -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="badge-row">
+          <span class="pill"><i class="dot"></i>v1.0.10 已发布</span>
+          <span class="pill">飞牛 fnOS 原生应用</span>
+          <span class="pill">零第三方依赖</span>
+        </div>
+        <h1>把散落在表格里的 IP，<br>收进一台 <em>NAS</em>。</h1>
+        <p class="lead">IPAM 是一套运行在飞牛 fnOS 上的 IP 地址与资产台账系统：网段怎么划分、哪个地址被谁占用、绑定了哪台设备、还剩多少可用——一屏可查，数据始终留在自己的 NAS 里。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10-signed.fpk">
+            <svg><use href="#i-download"/></svg>下载 v1.0.10（签名版）
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/12031050/ipam" target="_blank" rel="noopener">
+            <svg><use href="#i-github"/></svg>查看源码与文档
+          </a>
+        </div>
+        <div class="hero-meta">
+          <span><svg><use href="#i-shield"/></svg>官方 fnpack 签名</span>
+          <span><svg><use href="#i-cpu"/></svg>全架构 · Python 标准库</span>
+          <span><svg><use href="#i-db"/></svg>SQLite 本地存储</span>
+          <span><svg><use href="#i-net"/></svg>统一网关 · 支持远程访问</span>
+        </div>
+      </div>
+
+      <!-- CSS 界面示意 -->
+      <div class="mock-wrap">
+        <div class="mock-glow" aria-hidden="true"></div>
+        <div class="mock" role="img" aria-label="IPAM 仪表盘界面示意图">
+          <div class="mock-bar">
+            <div class="mock-dots"><i></i><i></i><i></i></div>
+            <div class="mock-url">https://nas.local:5667/app/fnos-ipam/</div>
+            <div style="width:33px"></div>
+          </div>
+          <div class="mock-body">
+            <aside class="mock-side">
+              <div class="mock-side-head"><img src="assets/icon.png" alt="">IPAM</div>
+              <div class="mock-nav active"><svg><use href="#i-grid"/></svg>仪表盘</div>
+              <div class="mock-nav"><svg><use href="#i-list"/></svg>IP 记录</div>
+              <div class="mock-nav"><svg><use href="#i-net"/></svg>子网规划</div>
+              <div class="mock-nav"><svg><use href="#i-vlan"/></svg>IP 池 / VLAN</div>
+              <div class="mock-nav"><svg><use href="#i-server"/></svg>资产台账</div>
+              <div class="mock-nav"><svg><use href="#i-chart"/></svg>统计</div>
+              <div class="mock-nav"><svg><use href="#i-swap"/></svg>导入 / 导出</div>
+              <div class="mock-nav"><svg><use href="#i-shield"/></svg>用户与审计</div>
+            </aside>
+            <div class="mock-main">
+              <div class="mock-head">
+                <span class="mock-title">仪表盘</span>
+                <span class="mock-sub">10.10.0.0/16 · 3 个子网</span>
+              </div>
+              <div class="mock-stats">
+                <div class="ms"><span>IP 地址总数</span><b>1,024</b></div>
+                <div class="ms"><span>已使用</span><b>682</b></div>
+                <div class="ms"><span>整体利用率</span><b>66.6<small>%</small></b></div>
+                <div class="ms ok"><span>地址冲突</span><b>0</b></div>
+              </div>
+              <div class="mock-cols">
+                <div class="mcard">
+                  <h5>子网利用率 <em>Top 3</em></h5>
+                  <div class="bar">
+                    <div class="bar-top"><span>办公网 · /24</span><span>57%</span></div>
+                    <div class="bar-track"><div class="bar-fill" style="width:57%"></div></div>
+                  </div>
+                  <div class="bar">
+                    <div class="bar-top"><span>服务器 · /24</span><span>78%</span></div>
+                    <div class="bar-track"><div class="bar-fill warn" style="width:78%"></div></div>
+                  </div>
+                  <div class="bar">
+                    <div class="bar-top"><span>访客 · /24</span><span>22%</span></div>
+                    <div class="bar-track"><div class="bar-fill ok" style="width:22%"></div></div>
+                  </div>
+                </div>
+                <div class="mcard">
+                  <h5>最近记录 <em>IP 记录</em></h5>
+                  <table class="mtable">
+                    <thead><tr><th>IP 地址</th><th>资产</th><th>状态</th></tr></thead>
+                    <tbody>
+                      <tr><td>10.10.10.21</td><td>办公台式机</td><td><span class="tag g">已使用</span></td></tr>
+                      <tr><td>10.10.20.15</td><td>文件服务器</td><td><span class="tag g">已使用</span></td></tr>
+                      <tr><td>10.10.30.8</td><td>访客网络</td><td><span class="tag o">预留</span></td></tr>
+                      <tr><td>10.10.20.30</td><td>打印服务器</td><td><span class="tag g">已使用</span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="mock-caption">界面结构示意 · 实际界面与数据以安装版本为准</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== Features ======== -->
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Features</div>
+        <h2>一台 NAS 就能管好的地址台账</h2>
+        <p>覆盖 IP 分配、网段规划、资产绑定到备份导出的完整闭环，前后端全部原生实现，不引入外部服务。</p>
+      </div>
+      <div class="features">
+        <article class="feat">
+          <div class="feat-ico"><svg><use href="#i-list"/></svg></div>
+          <h3>IP 记录</h3>
+          <p>增删改查、多条件搜索筛选排序与分页，支持 7 类批量操作（删除、回收、预留、状态、单位、负责人、标签）与在线探测。</p>
+        </article>
+        <article class="feat">
+          <div class="feat-ico"><svg><use href="#i-net"/></svg></div>
+          <h3>子网规划</h3>
+          <p>CIDR 校验、重叠检测、树形结构展示、利用率统计与地址空间一览，网段划分清清楚楚。</p>
+        </article>
+        <article class="feat">
+          <div class="feat-ico"><svg><use href="#i-vlan"/></svg></div>
+          <h3>IP 池与 VLAN</h3>
+          <p>地址池分配与释放、保留地址管理；VLAN 划分并与记录关联，逻辑网络一目了然。</p>
+        </article>
+        <article class="feat">
+          <div class="feat-ico"><svg><use href="#i-server"/></svg></div>
+          <h3>资产台账</h3>
+          <p>资产 CRUD、资产与 IP 绑定，支持单位、部门、物理位置、标签与保存视图。</p>
+        </article>
+        <article class="feat">
+          <div class="feat-ico"><svg><use href="#i-chart"/></svg></div>
+          <h3>统计与冲突检测</h3>
+          <p>仪表盘、子网利用率、地址冲突检测、资产分布统计，异常占用一眼可见。</p>
+        </article>
+        <article class="feat">
+          <div class="feat-ico"><svg><use href="#i-swap"/></svg></div>
+          <h3>CSV 导入 / 导出</h3>
+          <p>CSV 导入支持预览、校验与修复行，可随时导出表格；数据库备份、恢复、下载一站完成。</p>
+        </article>
+        <article class="feat">
+          <div class="feat-ico"><svg><use href="#i-lock"/></svg></div>
+          <h3>账号与权限</h3>
+          <p>独立账号体系：PBKDF2 密码哈希、会话 Cookie、登录失败锁定、角色与单位数据隔离、审计日志。</p>
+        </article>
+        <article class="feat">
+          <div class="feat-ico"><svg><use href="#i-db"/></svg></div>
+          <h3>数据不出 NAS</h3>
+          <p>SQLite 单文件数据库落在应用数据目录，不连外部服务、不上传任何数据，升级卸载不误删。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== Preview note ======== -->
+  <section id="preview" style="padding-top: 8px;">
+    <div class="wrap">
+      <div class="sec-head" style="margin-bottom: 0;">
+        <div class="sec-kicker">Design</div>
+        <h2>原生飞牛体验，打开即用</h2>
+        <p>走应用中心安装，自带桌面图标与安装向导；v1.0.10 起改为统一网关 <code style="font-family:var(--mono);font-size:13px;background:var(--surface-2);border:1px solid var(--border);padding:1px 6px;border-radius:5px;">/app/fnos-ipam</code>，不占端口，HTTPS 与远程访问同样稳定。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== Changelog ======== -->
+  <section id="changelog">
+    <div class="wrap">
+      <div class="release">
+        <div class="release-side">
+          <div class="ver">LATEST RELEASE · 1.0.10</div>
+          <h3>本次更新</h3>
+          <p>一句话：把「打不开、登不上」两个最影响使用的问题彻底解决。建议所有用户升级。</p>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/12031050/ipam/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
+            查看完整更新日志 <svg><use href="#i-arrow"/></svg>
+          </a>
+        </div>
+        <div class="release-body">
+          <ul class="rel-list">
+            <li>
+              <span class="ic"><svg><use href="#i-check"/></svg></span>
+              <span><b>修复白屏（真机验证通过）</b>：入口从端口服务改为统一网关，服务监听 Unix Socket，不再占用 8765 端口。解决 HTTPS / fn Connect 下浏览器拦截 HTTP iframe 的混合内容问题。</span>
+            </li>
+            <li>
+              <span class="ic"><svg><use href="#i-check"/></svg></span>
+              <span><b>修复「安装时设的账号密码登不上」</b>：管理员初始化改为按用户名精确匹配，同名重置密码、不同名新增，不再出现向导新密码被静默忽略。</span>
+            </li>
+            <li>
+              <span class="ic"><svg><use href="#i-check"/></svg></span>
+              <span><b>修复「安装假成功但零用户」</b>：安装未提供向导密码时明确失败并写入框架日志，不再静默创建空库。</span>
+            </li>
+            <li>
+              <span class="ic"><svg><use href="#i-check"/></svg></span>
+              <span><b>移除「开源地址」输入项</b>：安装与配置向导不再要求填写，应用内也不再展示。</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== Install ======== -->
+  <section id="install">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="sec-kicker">Install</div>
+        <h2>四步装到飞牛 fnOS</h2>
+        <p>下载签名安装包，在应用中心手动安装即可；无需命令行、无需 pip 安装任何依赖。</p>
+      </div>
+      <div class="install-grid">
+        <div class="steps">
+          <div class="step">
+            <div class="step-n">1</div>
+            <div>
+              <h4>下载安装包</h4>
+              <p>点击上方「下载」获取 <code>IPAM-1.0.10-signed.fpk</code>（签名版，手动安装同样可用）。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-n">2</div>
+            <div>
+              <h4>应用中心手动安装</h4>
+              <p>打开飞牛桌面 <b>应用中心 → 手动安装</b>，上传刚下载的 <code>.fpk</code> 文件。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-n">3</div>
+            <div>
+              <h4>设置管理员账号与密码</h4>
+              <p>按向导设置<b>管理员账号与初始密码</b>（必填，未填会明确报错）；作者、邮箱等信息已预填，保持默认即可。</p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-n">4</div>
+            <div>
+              <h4>打开应用并登录</h4>
+              <p>安装完成后点击桌面图标，或访问 <code>https://&lt;NAS_IP&gt;:5667/app/fnos-ipam/</code>，用第 3 步的账号登录。</p>
+            </div>
+          </div>
+        </div>
+
+        <aside>
+          <div class="side-card">
+            <h4><svg><use href="#i-cpu"/></svg>运行要求</h4>
+            <div class="spec">
+              <div><span>系统版本</span><span>飞牛 fnOS ≥ 1.2.0</span></div>
+              <div><span>处理器架构</span><span>all（全架构）</span></div>
+              <div><span>Python 运行时</span><span>系统自动安装 python312 依赖</span></div>
+              <div><span>访问方式</span><span>统一网关 /app/fnos-ipam</span></div>
+              <div><span>占用端口</span><span>无（Unix Socket）</span></div>
+            </div>
+          </div>
+
+          <div class="side-card">
+            <h4><svg><use href="#i-shield"/></svg>校验签名包 SHA-256</h4>
+            <div class="hash-box">
+              <code id="sha">a9f4ef32eaa75f422d189e9567931c1e2e15919b0fe8dea5f7e345afa603ed69</code>
+              <button class="copy-btn" id="copySha" type="button" title="复制校验值" aria-label="复制 SHA-256 校验值">
+                <svg><use href="#i-copy"/></svg>
+              </button>
+            </div>
+            <p class="side-note">下载后在飞牛 SSH 终端执行 <code style="font-family:var(--mono);font-size:11.5px;">sha256sum IPAM-1.0.10-signed.fpk</code>，与上方一致即完整无篡改。</p>
+            <div class="dl-alt">
+              <a href="https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10.fpk">手动安装包（未签名）</a>
+              <a href="https://github.com/12031050/ipam/releases" target="_blank" rel="noopener">Releases</a>
+              <a href="https://github.com/12031050/ipam" target="_blank" rel="noopener">源码仓库</a>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ======== Footer ======== -->
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="foot-brand">
+        <img src="assets/icon.png" alt="IPAM 图标" width="22" height="22">
+        IPAM · IP 地址管理（飞牛 fnOS 版）
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/12031050/ipam" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/12031050/ipam/blob/main/CHANGELOG.md" target="_blank" rel="noopener">更新日志</a>
+        <a href="API.md">API 文档</a>
+        <a href="DEVELOPMENT.md">开发文档</a>
+      </div>
+      <div class="foot-copy">
+        <span>© 2026 梦非常浪漫</span>
+        <a href="mailto:12031050@qq.com">12031050@qq.com</a>
+        <span>本软件按「现状」（AS IS）提供，使用前请做好数据备份。</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // 导航栏滚动描边
+  (function () {
+    var nav = document.querySelector('.nav');
+    var onScroll = function () { nav.classList.toggle('scrolled', window.scrollY > 8); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+
+  // 复制 SHA-256
+  (function () {
+    var btn = document.getElementById('copySha');
+    var code = document.getElementById('sha');
+    if (!btn || !code) return;
+    var done = function () {
+      btn.classList.add('done');
+      btn.innerHTML = '<svg><use href="#i-check"/></svg>';
+      btn.title = '已复制';
+      setTimeout(function () {
+        btn.classList.remove('done');
+        btn.innerHTML = '<svg><use href="#i-copy"/></svg>';
+        btn.title = '复制校验值';
+      }, 1600);
+    };
+    btn.addEventListener('click', function () {
+      var text = code.textContent.trim();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallback(text); });
+      } else {
+        fallback(text);
+      }
+    });
+    function fallback(text) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  })();
+</script>
+</body>
+</html>
