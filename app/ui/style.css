@@ -164,6 +164,13 @@ td.actions { text-align: right; }
 
 /* ---------- 仪表盘 ---------- */
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+/* 仪表盘 10 张统计卡：按容器宽度自动计算列数，保证宽屏时全部落在同一行；
+   列宽下限 72px，容器 >= 828px 即为 10 列，再窄则自动折行，不产生横向溢出 */
+.stat-grid.dash-stats { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 10px; }
+.stat-grid.dash-stats .stat-card { padding: 12px 10px; min-width: 0; }
+.stat-grid.dash-stats .stat-card .num { font-size: 21px; }
+.stat-grid.dash-stats .stat-card .lbl { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-grid.dash-stats .stat-card .bar { margin-top: 8px; }
 .stat-card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 15px; }
 .stat-card .num { font-size: 25px; font-weight: 700; letter-spacing: -.5px; }
 .stat-card .lbl { color: var(--muted); font-size: 12px; margin-top: 2px; }

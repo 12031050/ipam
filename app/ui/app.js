@@ -727,7 +727,7 @@ async function renderDashboard() {
     ['预留', d.reserved, 'reserved'], ['在线', d.online, 'ok'], ['子网', d.subnets, ''],
     ['VLAN', d.vlans, ''], ['资产', d.assets, ''], ['单位', d.organizations, ''], ['审计记录', d.audit_logs, ''],
   ];
-  let html = '<div class="stat-grid">';
+  let html = '<div class="stat-grid dash-stats">';
   cards.forEach(([label, val]) => { html += '<div class="stat-card"><div class="num">' + fmt(val) + '</div><div class="lbl">' + esc(label) + '</div><div class="bar"><i style="width:' + Math.min(100, Number(val) ? 18 + Number(val) : 0) + '%"></i></div></div>'; });
   html += '</div><div class="two-col">';
   html += '<div class="card"><div class="card-title">最近新增记录</div><div class="table-wrap"><table><thead><tr><th>IP 地址</th><th>设备名称</th><th>时间</th></tr></thead><tbody>';
