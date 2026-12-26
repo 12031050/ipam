@@ -990,8 +990,7 @@ async function renderAbout() {
   const rows = [
     ['应用名称', S.appName], ['版本', sys.version || S.session.version],
     ['作者 / 维护者', b.owner_name || '梦非常浪漫'],
-    ['联系邮箱', b.contact_email || '12031050@qq.com'], ['QQ群 / 其他联系方式', b.contact || 'QQ群：416290431'],
-    ['版权声明', b.copyright || '© 2026 梦非常浪漫'],
+    ['联系邮箱', b.contact_email || '12031050@qq.com'],
     ['运行平台', '飞牛 fnOS 应用'],
   ];
   let html = '<div class="card"><div class="card-title">关于本应用</div>' +
@@ -1000,7 +999,26 @@ async function renderAbout() {
     if (v === undefined) return;
     html += '<dt>' + esc(k) + '</dt><dd>' + esc(String(v == null ? '' : v)) + '</dd>';
   });
-  html += '</dl></div><div class="card"><div class="card-title">免责声明</div><p class="muted">' + esc(b.disclaimer || '') + '</p></div>';
+  html += '</dl></div>' +
+    '<div class="card"><div class="card-title">支持作者 · 产品交流</div>' +
+    '<p class="muted support-lead">如果 IPAM 帮到了你，可以请作者喝杯咖啡，也欢迎加入交流群反馈使用建议与问题。</p>' +
+    '<div class="support-grid">' +
+      '<div class="support-box">' +
+        '<div class="support-hd"><b>支持作者</b><span>扫码下方二维码，金额随意，感谢支持</span></div>' +
+        '<div class="support-qrs">' +
+          '<div class="support-qr"><div class="qr-frame"><img src="images/qr-wechat.jpg" alt="微信收款码"></div><span>微信</span></div>' +
+          '<div class="support-qr"><div class="qr-frame"><img src="images/qr-alipay.jpg" alt="支付宝收款码"></div><span>支付宝</span></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="support-box">' +
+        '<div class="support-hd"><b>产品交流群</b><span>使用问题、功能建议，欢迎进群交流</span></div>' +
+        '<div class="support-qq">' +
+          '<div class="qr-frame"><img src="images/qr-qq.jpg" alt="QQ群二维码"></div>' +
+          '<div class="support-qq-info"><strong>416290431</strong><span>QQ 群号</span></div>' +
+        '</div>' +
+      '</div>' +
+    '</div></div>' +
+    '<div class="card"><div class="card-title">免责声明</div><p class="muted">' + esc(b.disclaimer || '') + '</p></div>';
   $('#view').innerHTML = html;
 }
 

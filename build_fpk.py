@@ -327,7 +327,7 @@ def build_signed(source=None, fnpack=None, out=None):
                 continue
             d = staging / name
             if s.is_dir():
-                shutil.copytree(s, d)
+                shutil.copytree(s, d, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
             else:
                 shutil.copy2(s, d)
         # fnpack 把产物写到「当前工作目录」，因此在 staging 内执行并在那里收集
