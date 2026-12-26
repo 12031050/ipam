@@ -6,7 +6,7 @@ import re
 
 from core import (
     APP_VERSION, ASSET_STATUS_LABELS, NODE_TYPE_LABELS, STATUS_LABELS,
-    audit, cidr_info, get_setting, hash_password, infer_subnet, ip_key,
+    audit, cidr_info, get_setting, hash_password, host_address_error, infer_subnet, ip_in_cidr, ip_key,
     load_branding, login, logout, new_id, norm_mac, now, parse_int,
     pool_addresses, rows_to_dicts, safe_name, save_branding, session_user,
     set_setting, subnet_overlap, valid_ip, verify_password,
@@ -188,12 +188,31 @@ class IpPools(Resource):
     def parse(self, req, conn, data, creating):
         out = super().parse(req, conn, data, creating)
         if "range_start" in out or "range_end" in out:
-            _, err = pool_addresses(out.get("range_start", ""), out.get("range_end", ""))
+            addrs, err = pool_addresses(out.get("range_start", ""), out.get("range_end", ""))
             if err:
                 raise ApiError(err)
+            if out.get("subnet_id"):
+                row = conn.execute("SELECT cidr FROM subnets WHERE id=?", (out["subnet_id"],)).fetchone()
+                if not row:
+                    raise ApiError("所选子网不存在")
+                cidr = row["cidr"]
+                for ip in (addrs[0], addrs[-1]):
+                    if not ip_in_cidr(ip, cidr):
+                        raise ApiError("地址池范围 %s ~ %s 超出所选子网 %s" %
+                                       (out["range_start"], out["range_end"], cidr))
+                    herr = host_address_error(ip, cidr)
+                    if herr:
+                        raise ApiError(herr)
         if out.get("subnet_id") == "":
             out["subnet_id"] = None
         return out
+
+    def update(self, req, conn, row_id):
+        old = self.get_one(req, conn, row_id)
+        merged = {k: old.get(k) for k in ("range_start", "range_end", "subnet_id")}
+        merged.update(req.body)
+        self.parse(req, conn, merged, False)
+        return super().update(req, conn, row_id)
 
     def decorate(self, conn, items):
         for it in items:
@@ -207,9 +226,6 @@ class IpPools(Resource):
             it["subnet_cidr"] = row["cidr"] if row else ""
         return items
 
-    def before_delete(self, req, conn, row_id):
-        conn.execute("DELETE FROM ip_records WHERE remark LIKE ?", ["%地址池 %s%" % row_id])
-
 
 class ReservedIps(Resource):
     table = "reserved_ips"
@@ -221,11 +237,40 @@ class ReservedIps(Resource):
 
     def parse(self, req, conn, data, creating):
         out = super().parse(req, conn, data, creating)
-        if "ip_address" in out and not valid_ip(out["ip_address"]):
+        ip = out.get("ip_address", "")
+        if "ip_address" in out and not valid_ip(ip):
             raise ApiError("IP 地址格式不正确")
-        if out.get("subnet_id") == "":
-            out["subnet_id"] = None
+        if out.get("subnet_id"):
+            row = conn.execute("SELECT cidr FROM subnets WHERE id=?", (out["subnet_id"],)).fetchone()
+            if not row:
+                raise ApiError("所选子网不存在")
+            cidr = row["cidr"]
+            if not ip_in_cidr(ip, cidr):
+                raise ApiError("保留地址 %s 不属于所选子网 %s" % (ip, cidr))
+            herr = host_address_error(ip, cidr)
+            if herr:
+                raise ApiError(herr)
+        elif "ip_address" in out and valid_ip(ip):
+            cidrs = rows_to_dicts(conn.execute("SELECT id,cidr FROM subnets").fetchall())
+            out["subnet_id"] = infer_subnet(cidrs, ip)
+        if "ip_address" in out:
+            exclude = req.query.get("_id") or ""
+            if conn.execute("SELECT 1 FROM reserved_ips WHERE ip_address=? AND id!=?", (ip, exclude)).fetchone():
+                raise ApiError("IP %s 已设为保留地址" % ip)
+            used = conn.execute("SELECT device_name FROM ip_records WHERE ip_address=? AND status!='reserved' LIMIT 1",
+                                (ip,)).fetchone()
+            if used:
+                raise ApiError("IP %s 已被记录「%s」占用，请先处理该记录再设为保留地址" %
+                               (ip, used["device_name"] or ip))
         return out
+
+    def update(self, req, conn, row_id):
+        req.query["_id"] = row_id
+        old = self.get_one(req, conn, row_id)
+        merged = {k: old.get(k) for k in ("ip_address", "subnet_id")}
+        merged.update(req.body)
+        self.parse(req, conn, merged, False)
+        return super().update(req, conn, row_id)
 
     def decorate(self, conn, items):
         for it in items:
@@ -482,9 +527,42 @@ def validate_record(req, conn, data, creating, exclude_id=None):
             raise ApiError("所选%s不存在" % label)
     if "org_id" in out:
         check_org_scope(req, conn, out.get("org_id"))
+    # 部门必须属于所选单位；未填单位时按部门自动补齐
+    if out.get("department_id"):
+        drow = conn.execute("SELECT name,org_id FROM departments WHERE id=?", (out["department_id"],)).fetchone()
+        if drow and drow["org_id"]:
+            if not out.get("org_id"):
+                out["org_id"] = drow["org_id"]
+                check_org_scope(req, conn, out["org_id"])
+            elif out["org_id"] != drow["org_id"]:
+                raise ApiError("部门「%s」不属于所选单位" % drow["name"])
+    ip = out.get("ip_address", "")
+    port = out.get("port", 0)
+    # 全局 IP+端口唯一（不再因 org_id 为空而漏判）
+    if ip:
+        hit = conn.execute("SELECT device_name FROM ip_records WHERE ip_address=? AND port=? AND id!=?",
+                           (ip, port, exclude_id or "")).fetchone()
+        if hit:
+            raise ApiError("IP %s%s 已存在（%s），请勿重复添加" %
+                           (ip, (":%d" % port if port else ""), hit["device_name"] or "未命名记录"))
     if creating and not out.get("subnet_id"):
         cidrs = rows_to_dicts(conn.execute("SELECT id,cidr FROM subnets").fetchall())
-        out["subnet_id"] = infer_subnet(cidrs, out["ip_address"])
+        out["subnet_id"] = infer_subnet(cidrs, ip)
+    # IP 必须属于所选子网，且不能是网络/广播地址
+    if out.get("subnet_id") and ip:
+        srow = conn.execute("SELECT cidr FROM subnets WHERE id=?", (out["subnet_id"],)).fetchone()
+        if srow:
+            if not ip_in_cidr(ip, srow["cidr"]):
+                raise ApiError("IP %s 不属于所选子网 %s" % (ip, srow["cidr"]))
+            herr = host_address_error(ip, srow["cidr"])
+            if herr:
+                raise ApiError(herr)
+    # 保留地址不可被非预留状态的记录占用
+    if ip and "status" in out and out["status"] != "reserved":
+        rrow = conn.execute("SELECT purpose FROM reserved_ips WHERE ip_address=? LIMIT 1", (ip,)).fetchone()
+        if rrow:
+            raise ApiError("IP %s 已设为保留地址（%s），不能作为在用/空闲记录保存" %
+                           (ip, rrow["purpose"] or "未填用途"))
     return out
 
 
@@ -560,7 +638,7 @@ def create_record(req, conn):
                      (",".join(cols), ",".join("?" for _ in cols)), list(out.values()))
     except Exception as e:
         if "UNIQUE" in str(e):
-            raise ApiError("该 IP 记录在所选单位下已存在")
+            raise ApiError("该 IP 记录已存在")
         raise ApiError("创建失败：%s" % e)
     tags = req.body.get("tags") or []
     for tag_id in tags if isinstance(tags, list) else []:
@@ -582,6 +660,10 @@ def record_get(req, conn, row_id):
 
 def update_record(req, conn, row_id):
     old = record_get(req, conn, row_id)
+    # 用「原记录 + 本次提交」做全量一致性校验，防止只改子网或状态时绕过检查
+    merged = dict(old)
+    merged.update({k: v for k, v in req.body.items() if k in RECORD_FIELDS})
+    validate_record(req, conn, merged, False, exclude_id=row_id)
     out = validate_record(req, conn, req.body, False, exclude_id=row_id)
     if "org_id" not in out:
         check_org_scope(req, conn, old["org_id"])
@@ -593,7 +675,7 @@ def update_record(req, conn, row_id):
                      list(out.values()) + [row_id])
     except Exception as e:
         if "UNIQUE" in str(e):
-            raise ApiError("该 IP 记录在所选单位下已存在")
+            raise ApiError("该 IP 记录已存在")
         raise ApiError("更新失败：%s" % e)
     if "tags" in req.body and isinstance(req.body["tags"], list):
         conn.execute("DELETE FROM record_tags WHERE record_id=?", (row_id,))

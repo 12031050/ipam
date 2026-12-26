@@ -14,24 +14,24 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 当前版本 | **1.0.10** |
-| 安装包 | **`IPAM-1.0.10.fpk`**（手动安装）<br>**`IPAM-1.0.10-signed.fpk`**（官方 fnpack 签名包，用于上架） |
-| 文件大小 | 手动安装包 242.1 KB（247,950 字节）<br>签名包 170.5 KB（174,569 字节） |
-| SHA-256（手动安装包） | `68b738e8cbd936a70366ce87d9472a6dd734c407f843164a46ee117630653760` |
-| SHA-256（签名包） | `a9f4ef32eaa75f422d189e9567931c1e2e15919b0fe8dea5f7e345afa603ed69` |
+| 当前版本 | **1.0.11** |
+| 安装包 | **`IPAM-1.0.11.fpk`**（手动安装）<br>**`IPAM-1.0.11-signed.fpk`**（官方 fnpack 签名包，用于上架） |
+| 文件大小 | 手动安装包 245.7 KB（251,630 字节）<br>签名包 240.1 KB（245,833 字节） |
+| SHA-256（手动安装包） | `97f04f1d4787e8efb0d48a2b324f523d169e5baeea10e8658c07dd12fe8b0269` |
+| SHA-256（签名包） | `93fa8bf1ccdb6ef2f09ae201b082239352631fb25b167c83fff2a0dbe0a33d5c` |
 | 适用平台 | 飞牛 fnOS ≥ 1.2.0（all 架构），需系统 Python 3.8+ |
 | 注册包名 | **`fnos-ipam`**（与包内 `manifest` 的 `appname` 一致，上架必填） |
 | 访问方式 | **统一网关** `/app/fnos-ipam`（不占用独立端口，HTTPS / fn Connect 远程可访问） |
 
 **直接下载地址（推荐，点击即可下载签名版）：**
 
-> ### 👉 https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10-signed.fpk
+> ### 👉 https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.11-signed.fpk
 
 其他入口：
 
-- [仓库内安装包文件](IPAM-1.0.10.fpk)（在 GitHub 文件列表中打开后点 `Download raw file`）
-- [签名包 IPAM-1.0.10-signed.fpk](IPAM-1.0.10-signed.fpk)（上架提交用，含官方签名）
-- [Tags / Releases](https://github.com/12031050/ipam/releases)：已推送 `v1.0.10` 标签，后续版本将在此发布
+- [仓库内安装包文件](IPAM-1.0.11.fpk)（在 GitHub 文件列表中打开后点 `Download raw file`）
+- [签名包 IPAM-1.0.11-signed.fpk](IPAM-1.0.11-signed.fpk)（上架提交用，含官方签名）
+- [Tags / Releases](https://github.com/12031050/ipam/releases)：已推送 `v1.0.11` 标签，后续版本将在此发布
 - 历史版本与变更说明见 [CHANGELOG.md](CHANGELOG.md)
 
 获取源码：
@@ -44,8 +44,8 @@ cd ipam
 下载后可校验完整性（在飞牛 SSH 终端或本机执行）：
 
 ```bash
-sha256sum IPAM-1.0.10-signed.fpk
-# 期望输出：a9f4ef32eaa75f422d189e9567931c1e2e15919b0fe8dea5f7e345afa603ed69
+sha256sum IPAM-1.0.11-signed.fpk
+# 期望输出：93fa8bf1ccdb6ef2f09ae201b082239352631fb25b167c83fff2a0dbe0a33d5c
 ```
 
 ---
@@ -84,6 +84,13 @@ IPAM 是一套运行在**飞牛 fnOS（NAS）**上的 IP 地址与资产台账�
 ## 🆕 更新日志
 
 > 完整历史见 [CHANGELOG.md](CHANGELOG.md)，这里列最近几个较重要的版本。
+
+### 1.0.11（2026-12-26）
+
+- **写入时强校验**：地址池起止 IP 必须落在所属子网可用主机范围内（禁止网络/广播地址）；IP 记录必须属于所选子网、部门必须属于所选单位；全局 `IP + 端口` 唯一（单位留空也不能重复）；保留地址不得与在用/空闲记录冲突。
+- **存量异常可发现**：冲突检测新增地址池越界、保留地址越界检测，升级后可直接看到历史错配并修正。
+- **分配与联动**：地址池分配可选归属单位/部门，分配出的记录不再单位空白；删除地址池不再误删 IP 记录；部门下拉按单位级联并显示单位名，资产位置提供物理位置节点建议；仪表盘区分「离线」与「未探测」。
+- **回归验证**：完整工厂数据集全部创建成功、冲突检测 0 项，7 类错配场景均被 400 拦下并给出明确提示。
 
 ### 1.0.10（2026-12-10）
 
@@ -168,7 +175,7 @@ ls -l /var/apps/fnos-ipam/target/app.sock
 
 ## 安装到飞牛 fnOS
 
-1. 从上面的地址下载 `IPAM-1.0.10-signed.fpk`（签名版，手动安装同样可用）。
+1. 从上面的地址下载 `IPAM-1.0.11-signed.fpk`（签名版，手动安装同样可用）。
 2. 打开飞牛桌面 **应用中心 → 手动安装（或「安装第三方应用」）**，上传该 `.fpk`。
 3. 按安装向导设置**管理员账号与初始密码**（必填，未填会明确报错）；作者、邮箱、QQ群已预填，可保持默认。
 4. 安装完成后，点击桌面图标，或浏览器访问 `https://<NAS_IP>:5667/app/fnos-ipam/`，用第 3 步的账号登录。
@@ -222,8 +229,8 @@ IPAM/
 ├── branding.json                品牌信息（作者 / 邮箱 / QQ群 / 开源地址 / 免责声明）
 ├── build_fpk.py                  纯 Python 打包器（生成 .fpk）
 ├── ICON.PNG / ICON_256.PNG       应用图标 64 / 256
-├── IPAM-1.0.10.fpk               ← 手动安装用成品包
-├── IPAM-1.0.10-signed.fpk        ← fnpack 签名包（上架应用中心用）
+├── IPAM-1.0.11.fpk               ← 手动安装用成品包
+├── IPAM-1.0.11-signed.fpk        ← fnpack 签名包（上架应用中心用）
 ├── assets/ipamlogo.png           Logo 源图（透明底 RGBA）
 ├── app/
 │   ├── ui/                       index.html / app.js / style.css / config / images/
@@ -251,7 +258,7 @@ IPAM/
 ```bash
 python build_fpk.py              # 生成 IPAM-<version>.fpk（手动安装用）
 python build_fpk.py --check      # 校验已有安装包结构
-python build_fpk.py --version 1.0.10   # 指定版本号并同步 manifest
+python build_fpk.py --version 1.0.11   # 指定版本号并同步 manifest
 python build_fpk.py --sign --fnpack /path/to/fnpack   # 生成官方 fnpack 签名包（上架用）
 ```
 
@@ -275,7 +282,7 @@ fnpack cert status                                             # 确认证书有
 
 ## 🛒 上架飞牛应用中心
 
-**当前状态**：v1.0.10 已完成统一网关改造与账号修复，并用官方 fnpack 签名，`IPAM-1.0.10-signed.fpk` 可直接提交。
+**当前状态**：v1.0.11 已强化写入时数据一致性校验与存量冲突检测，并用官方 fnpack 签名，`IPAM-1.0.11-signed.fpk` 可直接提交。
 
 已就绪项：
 - ✅ 官方 fnpack 签名（RSA-SHA256，证书有效期至 2027-12-04）

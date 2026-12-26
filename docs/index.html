@@ -382,7 +382,7 @@
       <a class="btn btn-ghost btn-sm" href="https://github.com/12031050/ipam" target="_blank" rel="noopener">
         <svg><use href="#i-github"/></svg><span>GitHub</span>
       </a>
-      <a class="btn btn-primary btn-sm" href="https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10-signed.fpk">
+      <a class="btn btn-primary btn-sm" href="https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.11-signed.fpk">
         <svg><use href="#i-download"/></svg><span>下载</span>
       </a>
     </div>
@@ -395,15 +395,15 @@
     <div class="wrap hero-grid">
       <div>
         <div class="badge-row">
-          <span class="pill"><i class="dot"></i>v1.0.10 已发布</span>
+          <span class="pill"><i class="dot"></i>v1.0.11 已发布</span>
           <span class="pill">飞牛 fnOS 原生应用</span>
           <span class="pill">零第三方依赖</span>
         </div>
         <h1>把散落在表格里的 IP，<br>收进一台 <em>NAS</em>。</h1>
         <p class="lead">IPAM 是一套运行在飞牛 fnOS 上的 IP 地址与资产台账系统：网段怎么划分、哪个地址被谁占用、绑定了哪台设备、还剩多少可用——一屏可查，数据始终留在自己的 NAS 里。</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10-signed.fpk">
-            <svg><use href="#i-download"/></svg>下载 v1.0.10（签名版）
+          <a class="btn btn-primary" href="https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.11-signed.fpk">
+            <svg><use href="#i-download"/></svg>下载 v1.0.11（签名版）
           </a>
           <a class="btn btn-ghost" href="https://github.com/12031050/ipam" target="_blank" rel="noopener">
             <svg><use href="#i-github"/></svg>查看源码与文档
@@ -555,9 +555,9 @@
     <div class="wrap">
       <div class="release">
         <div class="release-side">
-          <div class="ver">LATEST RELEASE · 1.0.10</div>
+          <div class="ver">LATEST RELEASE · 1.0.11</div>
           <h3>本次更新</h3>
-          <p>一句话：把「打不开、登不上」两个最影响使用的问题彻底解决。建议所有用户升级。</p>
+          <p>一句话：填写时就能拦住错配数据，不再靠事后冲突检测才发现。建议所有用户升级。</p>
           <a class="btn btn-ghost btn-sm" href="https://github.com/12031050/ipam/blob/main/CHANGELOG.md" target="_blank" rel="noopener">
             查看完整更新日志 <svg><use href="#i-arrow"/></svg>
           </a>
@@ -566,19 +566,19 @@
           <ul class="rel-list">
             <li>
               <span class="ic"><svg><use href="#i-check"/></svg></span>
-              <span><b>修复白屏（真机验证通过）</b>：入口从端口服务改为统一网关，服务监听 Unix Socket，不再占用 8765 端口。解决 HTTPS / fn Connect 下浏览器拦截 HTTP iframe 的混合内容问题。</span>
+              <span><b>地址池范围强校验</b>：起止 IP 必须完整落在所属子网可用主机范围内，禁止网络/广播地址与跨网段。</span>
             </li>
             <li>
               <span class="ic"><svg><use href="#i-check"/></svg></span>
-              <span><b>修复「安装时设的账号密码登不上」</b>：管理员初始化改为按用户名精确匹配，同名重置密码、不同名新增，不再出现向导新密码被静默忽略。</span>
+              <span><b>IP 记录与归属强校验</b>：IP 须属于所选子网、部门须属于所选单位，全局 IP + 端口唯一，保留地址不再被普通记录占用。</span>
             </li>
             <li>
               <span class="ic"><svg><use href="#i-check"/></svg></span>
-              <span><b>修复「安装假成功但零用户」</b>：安装未提供向导密码时明确失败并写入框架日志，不再静默创建空库。</span>
+              <span><b>存量异常可见</b>：冲突检测新增地址池越界与保留地址越界识别，历史错配一屏定位。</span>
             </li>
             <li>
               <span class="ic"><svg><use href="#i-check"/></svg></span>
-              <span><b>移除「开源地址」输入项</b>：安装与配置向导不再要求填写，应用内也不再展示。</span>
+              <span><b>分配与表单联动</b>：地址池分配可选单位/部门，部门下拉按单位级联，资产位置提供物理位置节点建议。</span>
             </li>
           </ul>
         </div>
@@ -600,7 +600,7 @@
             <div class="step-n">1</div>
             <div>
               <h4>下载安装包</h4>
-              <p>点击上方「下载」获取 <code>IPAM-1.0.10-signed.fpk</code>（签名版，手动安装同样可用）。</p>
+              <p>点击上方「下载」获取 <code>IPAM-1.0.11-signed.fpk</code>（签名版，手动安装同样可用）。</p>
             </div>
           </div>
           <div class="step">
@@ -641,14 +641,14 @@
           <div class="side-card">
             <h4><svg><use href="#i-shield"/></svg>校验签名包 SHA-256</h4>
             <div class="hash-box">
-              <code id="sha">a9f4ef32eaa75f422d189e9567931c1e2e15919b0fe8dea5f7e345afa603ed69</code>
+              <code id="sha">93fa8bf1ccdb6ef2f09ae201b082239352631fb25b167c83fff2a0dbe0a33d5c</code>
               <button class="copy-btn" id="copySha" type="button" title="复制校验值" aria-label="复制 SHA-256 校验值">
                 <svg><use href="#i-copy"/></svg>
               </button>
             </div>
-            <p class="side-note">下载后在飞牛 SSH 终端执行 <code style="font-family:var(--mono);font-size:11.5px;">sha256sum IPAM-1.0.10-signed.fpk</code>，与上方一致即完整无篡改。</p>
+            <p class="side-note">下载后在飞牛 SSH 终端执行 <code style="font-family:var(--mono);font-size:11.5px;">sha256sum IPAM-1.0.11-signed.fpk</code>，与上方一致即完整无篡改。</p>
             <div class="dl-alt">
-              <a href="https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.10.fpk">手动安装包（未签名）</a>
+              <a href="https://raw.githubusercontent.com/12031050/ipam/main/IPAM-1.0.11.fpk">手动安装包（未签名）</a>
               <a href="https://github.com/12031050/ipam/releases" target="_blank" rel="noopener">Releases</a>
               <a href="https://github.com/12031050/ipam" target="_blank" rel="noopener">源码仓库</a>
             </div>

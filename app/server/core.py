@@ -13,7 +13,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 
-APP_VERSION = "1.0.10"
+APP_VERSION = "1.0.11"
 PBKDF2_ROUNDS = 200000
 SESSION_DAYS = 7
 DEFAULT_PORT = 8765
@@ -212,6 +212,12 @@ def init_db(cfg):
                      (json.dumps(DEFAULT_FIELD_LABELS, ensure_ascii=False),))
         conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('system_mode','normal')")
         conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES('schema_version','1')")
+        # 全局 IP+端口唯一（历史库若已存在重复则跳过建索引，由 validate_record 拦新增）
+        try:
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_records_ip_port_unique "
+                         "ON ip_records(ip_address, port)")
+        except Exception:
+            pass
     c = connect(cfg)
     try:
         c.execute("PRAGMA journal_mode=WAL")
@@ -410,6 +416,29 @@ def cidr_info(cidr):
         "total": max(hosts, 0), "first_host": str(net.network_address + 1) if net.num_addresses > 2 else str(net.network_address),
         "last_host": str(net.broadcast_address - 1) if net.num_addresses > 2 else str(net.broadcast_address),
     }, None
+
+
+def ip_in_cidr(ip_value, cidr):
+    """判断 IP 是否落在指定 CIDR 内；任一格式不合法返回 False。"""
+    try:
+        ip = ipaddress.ip_address((ip_value or "").strip())
+        net = ipaddress.ip_network((cidr or "").strip(), strict=False)
+        return ip.version == net.version and ip in net
+    except Exception:
+        return False
+
+
+def host_address_error(ip_value, cidr):
+    """IPv4 子网（/30 及以上）的网络地址与广播地址不可分配给设备。"""
+    try:
+        ip = ipaddress.ip_address((ip_value or "").strip())
+        net = ipaddress.ip_network((cidr or "").strip(), strict=False)
+        if ip.version == 4 and net.prefixlen < 31:
+            if ip == net.network_address or ip == net.broadcast_address:
+                return "IP %s 是子网 %s 的网络/广播地址，不能分配给设备" % (ip, net)
+    except Exception:
+        pass
+    return None
 
 
 def subnet_overlap(cidr, existing, exclude_id=None):

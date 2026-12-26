@@ -16,8 +16,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
 from core import (
-    APP_VERSION, ASSET_STATUS_LABELS, STATUS_LABELS, audit, cidr_info,
-    get_setting, load_branding, new_id, norm_mac, now, parse_int, pool_addresses,
+    APP_VERSION, ASSET_STATUS_LABELS, STATUS_LABELS, audit, cidr_info, host_address_error,
+    get_setting, ip_in_cidr, load_branding, new_id, norm_mac, now, parse_int, pool_addresses,
     rows_to_dicts, safe_name, save_branding, set_setting, valid_ip,
 )
 from router import ApiError, RawResponse
@@ -334,12 +334,27 @@ def allocate_ip(req, conn, pool_id):
     ip = free[0]
     cidrs = rows_to_dicts(conn.execute("SELECT id,cidr FROM subnets").fetchall())
     from core import infer_subnet
+    # 支持把归属单位/部门带入自动分配的记录，避免出现「单位/部门空白」
+    org_id = str(req.v("org_id") or "") or None
+    dept_id = str(req.v("department_id") or "") or None
+    if org_id and not conn.execute("SELECT 1 FROM organizations WHERE id=?", (org_id,)).fetchone():
+        raise ApiError("所选单位不存在")
+    if dept_id:
+        drow = conn.execute("SELECT name,org_id FROM departments WHERE id=?", (dept_id,)).fetchone()
+        if not drow:
+            raise ApiError("所选部门不存在")
+        if drow["org_id"] and (not org_id or org_id != drow["org_id"]):
+            raise ApiError("部门「%s」不属于所选单位" % drow["name"])
+        if not org_id:
+            org_id = drow["org_id"]
+    main_api.check_org_scope(req, conn, org_id)
     rid = new_id()
     try:
-        conn.execute("INSERT INTO ip_records(id,ip_address,port,subnet_id,status,device_name,remark,"
-                     "created_at,updated_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)",
-                     (rid, ip, 0, infer_subnet(cidrs, ip) or pool["subnet_id"], "in_use",
-                      str(req.v("device_name") or ""), "由地址池 %s 分配" % pool["name"],
+        conn.execute("INSERT INTO ip_records(id,ip_address,port,subnet_id,org_id,department_id,"
+                     "status,device_name,remark,created_at,updated_at,created_by) "
+                     "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                     (rid, ip, 0, infer_subnet(cidrs, ip) or pool["subnet_id"], org_id, dept_id,
+                      "in_use", str(req.v("device_name") or ""), "由地址池 %s 分配" % pool["name"],
                       now(), now(), req.actor()))
     except Exception as e:
         if "UNIQUE" in str(e):
@@ -354,8 +369,13 @@ def release_ip(req, conn, pool_id):
     ip = str(req.v("ip_address") or "").strip()
     if ip not in addrs:
         raise ApiError("该 IP 不属于当前地址池范围")
-    row = conn.execute("SELECT id FROM ip_records WHERE ip_address=? AND status!='idle' ORDER BY created_at DESC LIMIT 1",
-                       (ip,)).fetchone()
+    org_id = str(req.v("org_id") or "") or None
+    if org_id:
+        row = conn.execute("SELECT id FROM ip_records WHERE ip_address=? AND org_id IS ? AND status!='idle' "
+                           "ORDER BY created_at DESC LIMIT 1", (ip, org_id)).fetchone()
+    else:
+        row = conn.execute("SELECT id FROM ip_records WHERE ip_address=? AND status!='idle' "
+                           "ORDER BY created_at DESC LIMIT 1", (ip,)).fetchone()
     if not row:
         raise ApiError("未找到可回收记录")
     conn.execute("UPDATE ip_records SET status='idle',device_name='',owner='',mac_address='',"
@@ -430,9 +450,12 @@ def dashboard_stats(req, conn):
     idle = c("SELECT COUNT(*) c FROM ip_records r WHERE r.status='idle' " + scopesql, scopeargs)
     reserved = c("SELECT COUNT(*) c FROM ip_records r WHERE r.status='reserved' " + scopesql, scopeargs)
     online = c("SELECT COUNT(*) c FROM ip_records r WHERE r.is_online=1 " + scopesql, scopeargs)
+    unprobed = c("SELECT COUNT(*) c FROM ip_records r WHERE r.last_scan_time IS NULL OR r.last_scan_time='' " + scopesql,
+                 scopeargs)
     return {
         "records": records, "in_use": in_use, "idle": idle, "reserved": reserved,
-        "online": online, "offline": max(records - online, 0),
+        "online": online, "unprobed": unprobed,
+        "offline": max(records - online - unprobed, 0),
         "subnets": c("SELECT COUNT(*) c FROM subnets"),
         "vlans": c("SELECT COUNT(*) c FROM vlans"),
         "pools": c("SELECT COUNT(*) c FROM ip_pools"),
@@ -513,6 +536,36 @@ def conflict_stats(req, conn):
     for r in reserved_hit:
         issues.append({"type": "reserved_conflict", "level": "medium",
                        "detail": "保留地址 %s 已被普通记录占用" % r["ip_address"]})
+
+    # 存量地址池越界 / 含网络广播地址（新增与编辑已在写入时拦截，此处用于发现历史数据）
+    for p in conn.execute("SELECT p.name,p.range_start,p.range_end,s.cidr FROM ip_pools p "
+                          "LEFT JOIN subnets s ON s.id=p.subnet_id").fetchall():
+        addrs, err = pool_addresses(p["range_start"], p["range_end"])
+        if err or not addrs:
+            issues.append({"type": "pool_invalid", "level": "high",
+                           "detail": "地址池「%s」范围不合法：%s" % (p["name"], err or "无法解析")})
+            continue
+        if p["cidr"]:
+            if not ip_in_cidr(addrs[0], p["cidr"]) or not ip_in_cidr(addrs[-1], p["cidr"]):
+                issues.append({"type": "pool_out_of_subnet", "level": "high",
+                               "detail": "地址池「%s」范围 %s ~ %s 超出所属子网 %s" %
+                                         (p["name"], p["range_start"], p["range_end"], p["cidr"])})
+            else:
+                herr = host_address_error(addrs[0], p["cidr"]) or host_address_error(addrs[-1], p["cidr"])
+                if herr:
+                    issues.append({"type": "pool_host_address", "level": "medium",
+                                   "detail": "地址池「%s」包含网络/广播地址：%s" % (p["name"], herr)})
+
+    for rs in conn.execute("SELECT rs.ip_address,s.cidr FROM reserved_ips rs "
+                           "LEFT JOIN subnets s ON s.id=rs.subnet_id").fetchall():
+        if rs["cidr"]:
+            if not ip_in_cidr(rs["ip_address"], rs["cidr"]):
+                issues.append({"type": "reserved_out_of_subnet", "level": "medium",
+                               "detail": "保留地址 %s 不属于所属子网 %s" % (rs["ip_address"], rs["cidr"])})
+            else:
+                herr = host_address_error(rs["ip_address"], rs["cidr"])
+                if herr:
+                    issues.append({"type": "reserved_host_address", "level": "medium", "detail": herr})
 
     return {"items": issues[:200], "total": len(issues)}
 

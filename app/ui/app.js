@@ -105,6 +105,14 @@ function formHtml(fields, values) {
       ctrl = '<select id="' + id + '" name="' + f.k + '" multiple size="4">' +
         (S.options.tags || []).map(t => '<option value="' + attr(t.id) + '"' +
           ((values.tagIds || []).includes(t.id) ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>';
+    } else if (f.type === 'datalist') {
+      const list = typeof f.options === 'function' ? f.options() : (f.options || []);
+      const dl = 'dl_' + f.k;
+      ctrl = '<input id="' + id + '" name="' + f.k + '" list="' + dl + '" value="' + attr(v) + '"' +
+        (f.placeholder ? ' placeholder="' + attr(f.placeholder) + '"' : '') + '>' +
+        '<datalist id="' + dl + '">' +
+        list.map(x => '<option value="' + attr(typeof x === 'object' ? x.label : x) + '"></option>').join('') +
+        '</datalist>';
     } else {
       const t = f.type === 'number' ? 'number' : (f.type === 'password' ? 'password' : (f.type === 'color' ? 'color' : 'text'));
       ctrl = '<input id="' + id + '" name="' + f.k + '" type="' + t + '" value="' + attr(v) + '"' + req +
@@ -289,7 +297,23 @@ function go(view) {
 const statusOpts = () => Object.entries(S.statusLabels).map(([value, label]) => ({ value, label }));
 const assetStatusOpts = () => Object.entries(S.assetStatusLabels).map(([value, label]) => ({ value, label }));
 const orgOpts = () => (S.options.organizations || []).map(o => ({ value: o.id, label: o.name }));
-const deptOpts = () => (S.options.departments || []).map(o => ({ value: o.id, label: o.name + (o.org_id ? '' : '') }));
+const orgName = id => ((S.options.organizations || []).find(x => x.id === id) || {}).name || '';
+const deptOpts = () => (S.options.departments || []).map(o => ({
+  value: o.id, label: o.name + (o.org_id ? ' · ' + orgName(o.org_id) : '')
+}));
+const deptOptsOf = orgId => (S.options.departments || []).filter(o => !orgId || !o.org_id || o.org_id === orgId)
+  .map(o => ({ value: o.id, label: o.name + (o.org_id ? ' · ' + orgName(o.org_id) : '') }));
+function bindOrgDept() {
+  const org = $('#f_org_id'), dept = $('#f_department_id');
+  if (!org || !dept) return;
+  const sync = () => {
+    const cur = dept.value;
+    dept.innerHTML = opts(deptOptsOf(org.value), cur, '未分配');
+    if (cur && !Array.from(dept.options).some(o => o.value === cur)) dept.value = '';
+  };
+  org.onchange = sync;
+  sync();
+}
 const subnetOpts = () => (S.options.subnets || []).map(o => ({ value: o.id, label: o.cidr + (o.name ? ' · ' + o.name : '') }));
 const vlanOpts = () => (S.options.vlans || []).map(o => ({ value: o.id, label: 'VLAN ' + o.vlan_id + (o.name ? ' · ' + o.name : '') }));
 const tagOpts = () => (S.options.tags || []).map(o => ({ value: o.id, label: o.name }));
@@ -314,7 +338,7 @@ const RES = {
       { k: 'tag_id', t: '标签', options: tagOpts },
     ],
     fields: () => [
-      { k: 'ip_address', t: 'IP 地址', required: true, placeholder: '192.168.1.10' },
+      { k: 'ip_address', t: 'IP 地址', required: true, placeholder: '须属于所选子网，如 192.168.10.10' },
       { k: 'port', t: '端口', type: 'number', def: 0 },
       { k: 'status', t: '状态', type: 'select', options: statusOpts, def: 'in_use' },
       { k: 'device_name', t: '设备名称' }, { k: 'device_type', t: '设备类型' },
@@ -365,9 +389,11 @@ const RES = {
       { k: 'subnet_cidr', t: '子网' }, { k: 'total', t: '总数' },
       { k: 'allocated', t: '已分配' }, { k: 'available', t: '可用' }, { k: 'description', t: '说明' }],
     fields: () => [{ k: 'name', t: '名称', required: true },
-      { k: 'range_start', t: '起始 IP', required: true }, { k: 'range_end', t: '结束 IP', required: true },
+      { k: 'range_start', t: '起始 IP', required: true, placeholder: '如 192.168.10.100' },
+      { k: 'range_end', t: '结束 IP', required: true, placeholder: '如 192.168.10.200' },
       { k: 'subnet_id', t: '所属子网', type: 'select', options: subnetOpts, placeholder: '未指定' },
-      { k: 'description', t: '说明', type: 'textarea', full: true, note: '地址池最多支持 65536 个地址。' }],
+      { k: 'description', t: '说明', type: 'textarea', full: true,
+        note: '指定所属子网后，起止 IP 必须落在子网可用主机范围内（不含网络/广播地址）；最多 65536 个地址。' }],
     rowActions: [
       { t: '分配', fn: r => allocatePool(r) },
       { t: '回收', fn: r => releasePool(r) },
@@ -402,7 +428,9 @@ const RES = {
       { k: 'asset_type', t: '资产类型' }, { k: 'brand', t: '品牌' }, { k: 'model', t: '型号' },
       { k: 'serial_number', t: '序列号' },
       { k: 'status', t: '状态', type: 'select', options: assetStatusOpts, def: 'in_use' },
-      { k: 'location', t: '位置' }, { k: 'owner', t: '负责人' },
+      { k: 'location', t: '位置', type: 'datalist',
+        options: () => (S.options.locations || []).map(o => o.name), placeholder: '选择或输入位置' },
+      { k: 'owner', t: '负责人' },
       { k: 'purchase_date', t: '购买日期', placeholder: 'YYYY-MM-DD' },
       { k: 'warranty_expire_at', t: '保修到期', placeholder: 'YYYY-MM-DD' },
       { k: 'remark', t: '备注', type: 'textarea', full: true }],
@@ -645,9 +673,9 @@ function openForm(cfg, row, key) {
     }
   }
   if (key === 'users' && edit) values.password = '';
-  if (key === 'ip_pools' && !edit) values = { range_start: '192.168.1.100', range_end: '192.168.1.200' };
   modal((edit ? '编辑' : '新增') + cfg.name, formHtml(fields, values),
     '<button class="btn" data-close>取消</button><button class="btn btn-primary" id="saveForm">保存</button>');
+  bindOrgDept();
   $('#saveForm').onclick = async () => {
     const payload = readForm();
     Object.keys(payload).forEach(k => { if (payload[k] === '' && ['org_id', 'department_id', 'subnet_id', 'vlan_id', 'parent_id'].includes(k)) payload[k] = null; });
@@ -667,8 +695,12 @@ function openForm(cfg, row, key) {
 /* ---------------- 行操作 ---------------- */
 
 function allocatePool(r) {
-  modal('从地址池分配 · ' + r.name, formHtml([{ k: 'device_name', t: '设备名称（可选）', full: true }], {}),
-    '<button class="btn" data-close>取消</button><button class="btn btn-primary" id="doAlloc">分配</button>');
+  modal('从地址池分配 · ' + r.name, formHtml([
+    { k: 'device_name', t: '设备名称（可选）', full: true },
+    { k: 'org_id', t: '归属单位', type: 'select', options: orgOpts, placeholder: '未分配' },
+    { k: 'department_id', t: '归属部门', type: 'select', options: deptOpts, placeholder: '未分配' },
+  ], {}), '<button class="btn" data-close>取消</button><button class="btn btn-primary" id="doAlloc">分配</button>');
+  bindOrgDept();
   $('#doAlloc').onclick = async () => {
     try {
       const out = await api('POST', 'ip_pools/' + r.id + '/allocate', readForm());
