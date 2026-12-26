@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IPAM 从零建立一条完整 IP 记录 · 图文操作说明</title>
+<style>
+  :root{
+    --bg:#f4f7fb; --surface:#ffffff; --surface-2:#f8fafc; --line:#e2e8f0;
+    --text:#0f172a; --muted:#64748b; --primary:#0e7490; --primary-2:#0284c7;
+    --accent:#0d9488; --blue:#e0f2fe; --blue-ink:#0369a1;
+    --green:#dcfce7; --green-ink:#15803d; --amber:#fef3c7; --amber-ink:#b45309;
+    --rose:#ffe4e6; --rose-ink:#be123c; --violet:#ede9fe; --violet-ink:#6d28d9;
+    --shadow:0 2px 8px rgba(15,23,42,.05),0 12px 32px rgba(15,23,42,.06);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.75 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  a{color:var(--primary-2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  img{max-width:100%;display:block}
+
+  .hero{background:linear-gradient(120deg,#0c4a6e 0%,#0e7490 48%,#0d9488 100%);color:#fff;padding:48px 24px 54px}
+  .hero-in{max-width:1180px;margin:auto}
+  .kicker{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);
+    border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:4px 14px;font-size:12px;letter-spacing:.04em}
+  .hero h1{margin:16px 0 10px;font-size:clamp(26px,3.6vw,40px);line-height:1.25;letter-spacing:-.02em}
+  .hero p{margin:0;max-width:820px;color:#e0f2fe;font-size:15px}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+  .hero-meta span{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.2);
+    border-radius:8px;padding:6px 12px;font-size:12.5px}
+
+  .layout{max-width:1180px;margin:0 auto;padding:28px 24px 72px;display:grid;
+    grid-template-columns:220px minmax(0,1fr);gap:30px;align-items:start}
+  .toc{position:sticky;top:20px;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:16px 14px;box-shadow:var(--shadow)}
+  .toc h2{margin:0 0 10px;font-size:13px;color:var(--muted);letter-spacing:.06em;font-weight:700}
+  .toc a{display:block;padding:6px 10px;border-radius:8px;font-size:13.5px;color:#334155}
+  .toc a:hover{background:var(--surface-2);text-decoration:none;color:var(--primary)}
+  .toc .sub{padding-left:22px;font-size:12.5px;color:var(--muted)}
+
+  .content{min-width:0}
+  section{background:var(--surface);border:1px solid var(--line);border-radius:16px;
+    padding:26px 28px;margin-bottom:22px;box-shadow:var(--shadow)}
+  section > h2{margin:0 0 6px;font-size:21px;letter-spacing:-.01em;
+    display:flex;align-items:center;gap:10px}
+  section > .lead{margin:0 0 20px;color:var(--muted);font-size:14px}
+
+  .badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;line-height:1.6}
+  .b-must{background:var(--rose);color:var(--rose-ink)}
+  .b-opt{background:var(--amber);color:var(--amber-ink)}
+  .b-core{background:var(--green);color:var(--green-ink)}
+  .b-pos{background:var(--blue);color:var(--blue-ink)}
+  .b-vio{background:var(--violet);color:var(--violet-ink)}
+
+  .flow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:18px 0 6px}
+  .step-node{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+    padding:12px 12px 11px;position:relative;min-height:96px}
+  .step-node .n{display:inline-flex;align-items:center;justify-content:center;
+    width:24px;height:24px;border-radius:7px;background:linear-gradient(135deg,#0e7490,#0d9488);
+    color:#fff;font-size:12px;font-weight:800;margin-bottom:6px}
+  .step-node.core .n{background:linear-gradient(135deg,#0f766e,#059669)}
+  .step-node .t{font-weight:700;font-size:13.5px;line-height:1.35}
+  .step-node .d{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.45}
+  .flow-arrow{grid-column:1/-1;text-align:center;color:var(--primary);font-size:12px;
+    letter-spacing:.25em;margin:-2px 0}
+  .chain{background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;
+    padding:14px 16px;margin-top:16px;font-size:14px;color:#0c4a6e}
+  .chain b{color:#0369a1}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--surface-2);color:#334155;font-weight:700;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  .mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12.5px;color:#0369a1}
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+  .table-wrap table{margin:0}
+
+  .path{display:inline-flex;align-items:center;gap:6px;background:#f0f9ff;border:1px solid #bae6fd;
+    color:#0369a1;border-radius:8px;padding:5px 11px;font-size:13px;font-weight:600;margin:4px 0 12px}
+  .why{margin:0 0 12px;color:#334155}
+  .why b{color:var(--primary)}
+
+  .note,.tip,.warn{border-radius:10px;padding:11px 14px;margin:14px 0;font-size:13.5px;
+    border-left:4px solid;line-height:1.7}
+  .note{background:#f0f9ff;border-color:#0284c7;color:#0c4a6e}
+  .tip{background:#f0fdf4;border-color:#16a34a;color:#14532d}
+  .warn{background:#fffbeb;border-color:#f59e0b;color:#78350f}
+  .note b,.tip b,.warn b{font-weight:800}
+
+  figure{margin:16px 0 4px}
+  .shot{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+    overflow:hidden;box-shadow:0 4px 14px rgba(15,23,42,.05)}
+  .shot-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 13px;background:linear-gradient(90deg,#e0f2fe,#ccfbf1);
+    border-bottom:1px solid #bae6fd;font-size:12.5px;font-weight:700;color:#0c4a6e}
+  .shot-bar .idx{background:#0e7490;color:#fff;border-radius:6px;padding:1px 7px;font-size:11px;margin-right:6px}
+  .shot-bar a{font-size:11.5px;font-weight:600;color:#0369a1;white-space:nowrap}
+  .shot img{width:100%;height:auto}
+  figcaption{font-size:12.5px;color:var(--muted);margin-top:7px;padding-left:2px}
+  .shot-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .shot-row figure{margin:16px 0 4px}
+
+  .step-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+  .step-num{width:36px;height:36px;flex:none;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,#0e7490,#0d9488);color:#fff;font-weight:800;font-size:15px}
+  .step-head h3{margin:0;font-size:18px}
+  .step-head .tags{display:flex;gap:6px;flex-wrap:wrap}
+  .dep{font-size:12.5px;color:var(--muted);margin:0 0 10px}
+  hr{border:none;border-top:1px solid var(--line);margin:22px 0}
+
+  .check{list-style:none;padding:0;margin:14px 0 0}
+  .check li{position:relative;padding-left:30px;margin:9px 0;font-size:14px}
+  .check li::before{content:"✓";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;
+    background:#dcfce7;color:#15803d;display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:12px}
+  .qa{border:1px solid var(--line);border-radius:10px;margin:10px 0;overflow:hidden}
+  .qa summary{padding:11px 14px;background:var(--surface-2);font-weight:700;font-size:14px;cursor:pointer}
+  .qa div{padding:12px 14px;font-size:13.5px;color:#334155}
+
+  footer{text-align:center;color:var(--muted);font-size:12.5px;padding:0 24px 40px}
+  footer a{color:var(--primary)}
+  @media(max-width:980px){
+    .layout{grid-template-columns:1fr;padding:18px 14px 50px}
+    .toc{position:static;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+    .toc h2{width:100%;margin-bottom:2px}
+    .flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .shot-row{grid-template-columns:1fr}
+    section{padding:20px 18px}
+  }
+  @media(max-width:600px){
+    .flow{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-in">
+    <span class="kicker">IPAM · 飞牛 fnOS 版 · 图文操作手册</span>
+    <h1>从零开始，建立一条完整的 IP 记录</h1>
+    <p>按「先建基础档案 → 再建网络骨架 → 再建实体资产 → 最后建 IP 记录并绑定资产」的顺序，一步步走完全流程。本文全部配图为应用真实界面彩色截图，示例数据可直接照抄。</p>
+    <div class="hero-meta">
+      <span>适用版本 v1.0.10</span>
+      <span>全程约 10 步</span>
+      <span>零第三方依赖 · 数据不出 NAS</span>
+      <span>截图为浅色主题，可在右上角 ◐ 切换</span>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc">
+    <h2>目录</h2>
+    <a href="#order">一、建立顺序总览</a>
+    <a href="#dataset">二、示例数据对照表</a>
+    <a href="#step0">Step 0　登录</a>
+    <a href="#step1">Step 1　单位</a>
+    <a href="#step2">Step 2　部门</a>
+    <a href="#step3">Step 3　标签</a>
+    <a href="#step4">Step 4　VLAN</a>
+    <a href="#step5">Step 5　子网</a>
+    <a href="#step6">Step 6　IP 地址池</a>
+    <a href="#step7">Step 7　保留地址 / 位置</a>
+    <a href="#step8">Step 8　资产设备</a>
+    <a href="#step9">Step 9　IP 记录（核心）</a>
+    <a href="#step10">Step 10　资产绑定 IP</a>
+    <a href="#verify">三、成品核对</a>
+    <a href="#faq">四、常见问题</a>
+  </nav>
+
+  <main class="content">
+
+  <!-- 一、顺序总览 -->
+  <section id="order">
+    <h2>一、建立顺序总览</h2>
+    <p class="lead">顺序不是随意排的：每一项都可能被后面的下拉框引用，先建上游、后建下游，才能一次填全、不留「未分配」。</p>
+    <div class="flow">
+      <div class="step-node"><div class="n">1</div><div class="t">单位</div><div class="d">管理员专属，部门与记录归属</div></div>
+      <div class="step-node"><div class="n">2</div><div class="t">部门</div><div class="d">依赖「单位」</div></div>
+      <div class="step-node"><div class="n">3</div><div class="t">标签</div><div class="d">给记录分类着色</div></div>
+      <div class="step-node"><div class="n">4</div><div class="t">VLAN</div><div class="d">逻辑隔离编号</div></div>
+      <div class="step-node"><div class="n">5</div><div class="t">子网</div><div class="d">可绑 VLAN，校验不重叠</div></div>
+      <div class="flow-arrow">↓　网络骨架就绪，开始登记实体与地址</div>
+      <div class="step-node"><div class="n">6</div><div class="t">IP 地址池</div><div class="d">依赖「子网」，可批量分配</div></div>
+      <div class="step-node"><div class="n">7</div><div class="t">保留地址 / 物理位置</div><div class="d">按需补充，网关与机柜</div></div>
+      <div class="step-node"><div class="n">8</div><div class="t">资产设备</div><div class="d">资产编号 + 名称必填</div></div>
+      <div class="step-node core"><div class="n">9</div><div class="t">IP 记录</div><div class="d">引用前 1~5、8 全部信息</div></div>
+      <div class="step-node core"><div class="n">10</div><div class="t">资产绑定 IP</div><div class="d">资产 ↔ IP 记录闭环</div></div>
+    </div>
+    <div class="chain">
+      <b>一句话记忆：</b>单位 → 部门 → 标签 → VLAN → 子网 → 地址池 → （保留地址 / 位置）→ 资产 → <b>IP 记录</b> → 资产绑定 IP。
+      其中 <span class="badge b-must">必建</span> 是单位、子网、IP 记录；其余按实际需要建，但想让一条记录信息完整，建议全部按上表顺序走一遍。
+    </div>
+  </section>
+
+  <!-- 二、示例数据 -->
+  <section id="dataset">
+    <h2>二、示例数据对照表</h2>
+    <p class="lead">下文所有截图使用同一套演示数据，方便你对照填写；替换成自己单位的真实数据即可。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>步骤</th><th>菜单</th><th>关键填写值</th><th>作用</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>单位</td><td>星河制造有限公司</td><td>IP 记录的归属单位</td></tr>
+          <tr><td>2</td><td>部门</td><td>网络运维部（所属单位：星河制造有限公司）</td><td>细化到部门</td></tr>
+          <tr><td>3</td><td>标签</td><td>核心设备 · <span class="mono">#e11d48</span></td><td>快速筛选重点设备</td></tr>
+          <tr><td>4</td><td>VLAN</td><td>VLAN ID 10 · 办公网</td><td>子网关联的逻辑网络</td></tr>
+          <tr><td>5</td><td>子网</td><td><span class="mono">192.168.10.0/24</span> · 办公网主网段 · 网关 <span class="mono">192.168.10.1</span></td><td>IP 归属与利用率统计</td></tr>
+          <tr><td>6</td><td>IP 地址池</td><td>办公终端分配池 · <span class="mono">192.168.10.100 ~ 192.168.10.200</span></td><td>按序分配 / 回收</td></tr>
+          <tr><td>7</td><td>保留地址 / 物理位置</td><td><span class="mono">192.168.10.1</span> 默认网关；一号机房 · A07 机柜</td><td>防误用与物理定位</td></tr>
+          <tr><td>8</td><td>资产设备</td><td><span class="mono">ASSET-2026-001</span> · 核心交换机 SW-01</td><td>设备台账</td></tr>
+          <tr><td>9</td><td>IP 记录</td><td><span class="mono">192.168.10.10</span> · 核心交换机 SW-01 · 使用中</td><td>本手册的最终产出</td></tr>
+          <tr><td>10</td><td>资产绑定 IP</td><td>ASSET-2026-001 ↔ <span class="mono">192.168.10.10</span></td><td>IP 与资产双向可查</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Step 0 -->
+  <section id="step0">
+    <div class="step-head"><div class="step-num">0</div><h3>登录应用</h3><div class="tags"><span class="badge b-must">前置</span></div></div>
+    <p class="why"><b>做什么：</b>用安装向导设置的管理员账号登录。安装向导填写的账号密码即初始管理员，进主界面后如需修改，统一在「系统 → 用户管理 → 修改我的密码」。</p>
+    <div class="path">飞牛应用中心 → IP 地址管理 → 输入账号与密码 → 登录</div>
+    <figure>
+      <div class="shot"><div class="shot-bar"><span><span class="idx">图 1</span>登录界面</span><a href="guide-shots/01-login.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/01-login.png" alt="IPAM 登录界面彩色截图"></div>
+      <figcaption>版权与联系邮箱为单行展示；应用数据全部保存在 NAS 本地。</figcaption>
+    </figure>
+  </section>
+
+  <!-- Step 1 -->
+  <section id="step1">
+    <div class="step-head"><div class="step-num">1</div><h3>建「单位」</h3><div class="tags"><span class="badge b-must">必建</span><span class="badge b-pos">仅管理员</span></div></div>
+    <p class="dep">依赖：无 · 被「部门」「IP 记录」「用户数据范围」引用</p>
+    <p class="why"><b>为什么先建：</b>单位是数据隔离与归属的最上层。部门要挂到单位下，IP 记录也要选单位；普通用户可通过「用户管理 → 限定单位」只看自己单位的数据。普通用户菜单里看不到「单位」，需管理员先建好。</p>
+    <div class="path">资产与组织 → 单位 → 右上角「+ 新增单位」</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>字段</th><th>必填</th><th>示例值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>名称</td><td><span class="badge b-must">必填</span></td><td>星河制造有限公司</td><td>全局唯一，不可与已有单位重名</td></tr>
+        <tr><td>说明</td><td>选填</td><td>总部与一号生产园区统一归属单位</td><td>便于辨识用途</td></tr>
+      </tbody>
+    </table></div>
+    <div class="shot-row">
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 2</span>新增单位表单</span><a href="guide-shots/02-org-form.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/02-org-form.png" alt="新增单位表单"></div><figcaption>点击「+ 新增单位」后填写名称与说明，点「保存」。</figcaption></figure>
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 3</span>单位列表</span><a href="guide-shots/02-org-list.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/02-org-list.png" alt="单位列表"></div><figcaption>列表会实时统计「部门数」与「IP 记录数」。</figcaption></figure>
+    </div>
+    <div class="tip"><b>💡 实战技巧：</b>如果只有一个单位，也要建一条，这样后续 IP 记录的「单位」列不会空着，统计和导出报表更整齐。</div>
+  </section>
+
+  <!-- Step 2 -->
+  <section id="step2">
+    <div class="step-head"><div class="step-num">2</div><h3>建「部门」</h3><div class="tags"><span class="badge b-pos">推荐</span></div></div>
+    <p class="dep">依赖：Step 1 单位 · 被「IP 记录」引用</p>
+    <p class="why"><b>做什么：</b>把 IP 细分到具体部门（如网络运维部、生产一部、财务部），便于按部门筛选 IP 记录。</p>
+    <div class="path">资产与组织 → 部门 → 右上角「+ 新增部门」</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>字段</th><th>必填</th><th>示例值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>名称</td><td><span class="badge b-must">必填</span></td><td>网络运维部</td><td>同一单位下不可重名</td></tr>
+        <tr><td>所属单位</td><td>选填</td><td>星河制造有限公司</td><td>下拉框来自 Step 1，务必选中</td></tr>
+      </tbody>
+    </table></div>
+    <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 4</span>新增部门（已选所属单位）</span><a href="guide-shots/03-dept-form.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/03-dept-form.png" alt="新增部门表单"></div><figcaption>「所属单位」下拉自动列出已建单位；若这里为空，说明 Step 1 还没建单位。</figcaption></figure>
+  </section>
+
+  <!-- Step 3 -->
+  <section id="step3">
+    <div class="step-head"><div class="step-num">3</div><h3>建「标签」</h3><div class="tags"><span class="badge b-opt">按需</span></div></div>
+    <p class="dep">依赖：无 · 被「IP 记录」多选引用</p>
+    <p class="why"><b>做什么：</b>给重要地址打彩色标签（如「核心设备」「监控」「生产专线」），在 IP 记录页可按标签一键筛选，也支持批量绑定标签。</p>
+    <div class="path">资产与组织 → 标签 → 右上角「+ 新增标签」</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>字段</th><th>必填</th><th>示例值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>名称</td><td><span class="badge b-must">必填</span></td><td>核心设备</td><td>全局唯一</td></tr>
+        <tr><td>颜色</td><td>选填</td><td><span class="mono">#e11d48</span></td><td>取色器直接选，默认 <span class="mono">#38bdf8</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- Step 4 -->
+  <section id="step4">
+    <div class="step-head"><div class="step-num">4</div><h3>建「VLAN」</h3><div class="tags"><span class="badge b-pos">推荐</span></div></div>
+    <p class="dep">依赖：无 · 被「子网」引用</p>
+    <p class="why"><b>为什么在建子网之前：</b>子网表单里的「VLAN」下拉项来自这里。先把 VLAN 编号建好，建子网时直接选，还能在子网列表看到 VLAN 归属。</p>
+    <div class="path">地址管理 → VLAN → 右上角「+ 新增 VLAN」</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>字段</th><th>必填</th><th>示例值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>VLAN ID (1-4094)</td><td><span class="badge b-must">必填</span></td><td>10</td><td>整数且全局唯一</td></tr>
+        <tr><td>名称</td><td>选填</td><td>办公网</td><td>下拉显示为「VLAN 10 · 办公网」</td></tr>
+        <tr><td>用途</td><td>选填</td><td>办公终端与服务器</td><td>业务范围说明</td></tr>
+        <tr><td>说明</td><td>选填</td><td>总部办公区与机房业务网络</td><td>补充说明</td></tr>
+      </tbody>
+    </table></div>
+    <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 5</span>新增 VLAN</span><a href="guide-shots/04-vlan-form.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/04-vlan-form.png" alt="新增 VLAN 表单"></div><figcaption>保存后在 VLAN 列表可看到「子网数」随后续建子网自动累加。</figcaption></figure>
+  </section>
+
+  <!-- Step 5 -->
+  <section id="step5">
+    <div class="step-head"><div class="step-num">5</div><h3>建「子网」</h3><div class="tags"><span class="badge b-must">必建</span></div></div>
+    <p class="dep">依赖：Step 4 VLAN（可选）· 被「IP 地址池」「保留地址」「IP 记录」引用</p>
+    <p class="why"><b>为什么必须建：</b>子网是地址空间的骨架。建好后：① CIDR 与现有网段做<b>重叠检测</b>，防止规划冲突；② 新建 IP 记录时若未手选子网，系统会按 IP 自动推断所属子网；③ 列表实时显示可用地址数、已用数与利用率进度条。</p>
+    <div class="path">地址管理 → 子网 → 右上角「+ 新增子网」</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>字段</th><th>必填</th><th>示例值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>CIDR</td><td><span class="badge b-must">必填</span></td><td><span class="mono">192.168.10.0/24</span></td><td>校验合法性 + 与现有网段不重叠</td></tr>
+        <tr><td>名称</td><td>选填</td><td>办公网主网段</td><td>下拉显示为「CIDR · 名称」</td></tr>
+        <tr><td>VLAN</td><td>选填</td><td>VLAN 10 · 办公网</td><td>来自 Step 4</td></tr>
+        <tr><td>网关</td><td>选填</td><td><span class="mono">192.168.10.1</span></td><td>便于日后核对网关地址</td></tr>
+        <tr><td>说明</td><td>选填</td><td>总部办公楼与中心机房，254 个可用地址</td><td>规划备注</td></tr>
+      </tbody>
+    </table></div>
+    <div class="shot-row">
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 6</span>新增子网</span><a href="guide-shots/05-subnet-form.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/05-subnet-form.png" alt="新增子网表单"></div><figcaption>表单下方有 CIDR 校验与重叠检测提示。</figcaption></figure>
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 7</span>子网列表与利用率</span><a href="guide-shots/05-subnet-list.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/05-subnet-list.png" alt="子网列表"></div><figcaption>自动算出网络地址、广播地址、可用地址与利用率。</figcaption></figure>
+    </div>
+    <div class="warn"><b>⚠️ 注意：</b>新网段不能与已有网段重叠（例如已有 <span class="mono">192.168.0.0/16</span>，就不能再建 <span class="mono">192.168.10.0/24</span>）。规划时先建大网段再建子网段，或错开地址空间。</div>
+  </section>
+
+  <!-- Step 6 -->
+  <section id="step6">
+    <div class="step-head"><div class="step-num">6</div><h3>建「IP 地址池」</h3><div class="tags"><span class="badge b-pos">推荐</span></div></div>
+    <p class="dep">依赖：Step 5 子网 · 分配后自动生成 IP 记录</p>
+    <p class="why"><b>做什么：</b>把子网中的一段地址划为可分配池（如 .100~.200）。之后在列表行末点「分配」，系统会自动从池中取一个空闲 IP 并生成一条 IP 记录，再点「编辑」补齐设备、使用人等字段；不用时点「回收」。</p>
+    <div class="path">地址管理 → IP 地址池 → 右上角「+ 新增 IP 地址池」</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>字段</th><th>必填</th><th>示例值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>名称</td><td><span class="badge b-must">必填</span></td><td>办公终端分配池</td><td>全局唯一</td></tr>
+        <tr><td>起始 IP</td><td><span class="badge b-must">必填</span></td><td><span class="mono">192.168.10.100</span></td><td>新增时预填示例值，记得改</td></tr>
+        <tr><td>结束 IP</td><td><span class="badge b-must">必填</span></td><td><span class="mono">192.168.10.200</span></td><td>单池最多 65536 个地址</td></tr>
+        <tr><td>所属子网</td><td>选填</td><td><span class="mono">192.168.10.0/24</span> · 办公网主网段</td><td>来自 Step 5</td></tr>
+      </tbody>
+    </table></div>
+    <div class="shot-row">
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 8</span>新增 IP 地址池</span><a href="guide-shots/06-pool-form.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/06-pool-form.png" alt="新增 IP 地址池表单"></div><figcaption>起止地址要用实际网段的地址，并避开网关。</figcaption></figure>
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 9</span>地址池列表与分配 / 回收按钮</span><a href="guide-shots/06-pool-list.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/06-pool-list.png" alt="IP 地址池列表"></div><figcaption>行末「分配」「回收」可直接操作，列表显示总数、已分配与可用。</figcaption></figure>
+    </div>
+    <div class="note"><b>两种建 IP 记录的方式：</b>本手册 Step 9 演示「手动新增」以便一次填全所有字段；若地址由池统一分配，可在地址池点「分配」生成记录后，到「IP 记录」点「编辑」补全其余字段，效果完全相同。</div>
+  </section>
+
+  <!-- Step 7 -->
+  <section id="step7">
+    <div class="step-head"><div class="step-num">7</div><h3>补建「保留地址」与「物理位置」</h3><div class="tags"><span class="badge b-opt">按需</span></div></div>
+    <p class="dep">依赖：Step 5 子网（可选）· 不阻断后续步骤</p>
+    <p class="why"><b>做什么：</b>把网关、打印机、监控 NVR 等固定地址登记到「保留地址」，避免日常分配时误用；用「物理位置」按「园区 → 楼栋 → 楼层 → 机房 → 机柜」建树，方便定位设备放在哪个机柜。</p>
+    <div class="path">地址管理 → 保留地址 →「+ 新增保留地址」<br>资产与组织 → 物理位置 →「+ 新增物理位置」</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>菜单</th><th>字段与示例值</th></tr></thead>
+      <tbody>
+        <tr><td>保留地址</td><td>IP 地址 <span class="mono">192.168.10.1</span>；子网 办公网主网段；用途「默认网关」；备注「核心交换机 SVI 地址，禁止分配」</td></tr>
+        <tr><td>物理位置</td><td>名称「一号机房 · A07 机柜」；类型「机柜」；上级节点可选（先建园区/楼栋/机房再选上级）；说明「中心机房第三排 A07 机柜」</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- Step 8 -->
+  <section id="step8">
+    <div class="step-head"><div class="step-num">8</div><h3>建「资产设备」</h3><div class="tags"><span class="badge b-pos">推荐</span></div></div>
+    <p class="dep">依赖：无（位置可手填）· 在 Step 10 与 IP 记录绑定</p>
+    <p class="why"><b>做什么：</b>登记设备实物台账。资产编号与资产名称是必填项，编号全局唯一；建好后可在资产行的「绑定 IP」操作里，把这台设备与 Step 9 的 IP 记录关联起来。</p>
+    <div class="path">资产与组织 → 资产设备 → 右上角「+ 新增资产」</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>字段</th><th>必填</th><th>示例值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>资产编号</td><td><span class="badge b-must">必填</span></td><td><span class="mono">ASSET-2026-001</span></td><td>全局唯一</td></tr>
+        <tr><td>资产名称</td><td><span class="badge b-must">必填</span></td><td>核心交换机 SW-01</td><td>建议与 IP 记录的设备名称一致</td></tr>
+        <tr><td>资产类型 / 品牌 / 型号</td><td>选填</td><td>交换机 / 华为 / S5735-S24P</td><td>实物信息</td></tr>
+        <tr><td>序列号</td><td>选填</td><td><span class="mono">SN20260001</span></td><td>保修核对依据</td></tr>
+        <tr><td>状态</td><td>选填</td><td>使用中</td><td>使用中 / 空闲 / 备用 / 待部署 / 已退役</td></tr>
+        <tr><td>位置 / 负责人</td><td>选填</td><td>一号机房 · A07 机柜 / 张伟</td><td>与 IP 记录的使用人可互为参照</td></tr>
+        <tr><td>购买日期 / 保修到期</td><td>选填</td><td>2026-01-15 / 2029-01-15</td><td>格式 <span class="mono">YYYY-MM-DD</span></td></tr>
+        <tr><td>备注</td><td>选填</td><td>承载办公网 VLAN 10 主干</td><td>补充信息</td></tr>
+      </tbody>
+    </table></div>
+    <div class="shot-row">
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 10</span>新增资产</span><a href="guide-shots/07-asset-form.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/07-asset-form.png" alt="新增资产表单"></div><figcaption>带 * 的「资产编号」「资产名称」为必填。</figcaption></figure>
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 11</span>资产列表（绑定 IP 数 = 0）</span><a href="guide-shots/07-asset-list.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/07-asset-list.png" alt="资产列表"></div><figcaption>此时还没绑定 IP，「绑定 IP」列为 0，Step 10 后会变成 1。</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- Step 9 -->
+  <section id="step9">
+    <div class="step-head"><div class="step-num">9</div><h3>建「IP 记录」——核心产出</h3><div class="tags"><span class="badge b-core">目标</span><span class="badge b-must">必建</span></div></div>
+    <p class="dep">依赖：Step 1 单位、Step 2 部门、Step 3 标签、Step 5 子网（均可留空，但填全才是「完整一条记录」）</p>
+    <p class="why"><b>做什么：</b>把前面建好的所有档案汇聚到这一条记录里：地址、归属、网络、设备、联系人与备注，一次建齐。</p>
+    <div class="path">地址管理 → IP 记录 → 右上角「+ 新增 IP 记录」</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>字段</th><th>必填</th><th>示例值</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>IP 地址</td><td><span class="badge b-must">必填</span></td><td><span class="mono">192.168.10.10</span></td><td>合法 IPv4/IPv6；「IP + 端口 + 单位」组合唯一</td></tr>
+        <tr><td>端口</td><td>选填</td><td>0</td><td>默认 0，范围 0~65535</td></tr>
+        <tr><td>状态</td><td>选填</td><td>使用中</td><td>使用中 / 空闲 / 预留 / 停用 / 已退役，默认「使用中」</td></tr>
+        <tr><td>设备名称 / 设备类型</td><td>选填</td><td>核心交换机 SW-01 / 交换机</td><td>与资产台账对应</td></tr>
+        <tr><td>MAC 地址</td><td>选填</td><td><span class="mono">AA:BB:CC:10:00:10</span></td><td>格式须为 <span class="mono">AA:BB:CC:DD:EE:FF</span></td></tr>
+        <tr><td>使用人 / 业务系统</td><td>选填</td><td>张伟 / 办公网核心交换</td><td>责任人与业务归属</td></tr>
+        <tr><td>单位</td><td>选填</td><td>星河制造有限公司</td><td>来自 Step 1</td></tr>
+        <tr><td>部门</td><td>选填</td><td>网络运维部</td><td>来自 Step 2</td></tr>
+        <tr><td>子网</td><td>选填</td><td><span class="mono">192.168.10.0/24</span> · 办公网主网段</td><td>来自 Step 5；不选则按 CIDR 自动推断</td></tr>
+        <tr><td>标签</td><td>选填</td><td>核心设备（多选）</td><td>来自 Step 3，按住 Ctrl 可多选</td></tr>
+        <tr><td>备注</td><td>选填</td><td>网关上联口，绑定资产 ASSET-2026-001</td><td>补充说明</td></tr>
+      </tbody>
+    </table></div>
+    <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 12</span>新增 IP 记录（全部字段填写示例）</span><a href="guide-shots/08-record-form-top.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/08-record-form-top.png" alt="新增 IP 记录完整表单"></div><figcaption>下拉框内容全部来自前面建好的基础数据——这正是「按顺序建」的意义。</figcaption></figure>
+    <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 13</span>建成后的 IP 记录列表</span><a href="guide-shots/09-record-list.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/09-record-list.png" alt="IP 记录列表"></div><figcaption>一条记录同时呈现 IP、状态、设备、类型、MAC、使用人、单位、部门、子网、标签；列较多时可左右滚动查看「在线 / 更新时间 / 操作」。</figcaption></figure>
+    <div class="tip"><b>💡 实战技巧：</b>保存后可在列表勾选该记录，用上方批量条做「在线探测」「绑定标签」「改状态 / 改单位 / 改使用人」；「在线探测」未勾选任何记录时会探测当前页全部记录。</div>
+  </section>
+
+  <!-- Step 10 -->
+  <section id="step10">
+    <div class="step-head"><div class="step-num">10</div><h3>资产绑定 IP——闭环</h3><div class="tags"><span class="badge b-core">闭环</span></div></div>
+    <p class="dep">依赖：Step 8 资产 + Step 9 IP 记录</p>
+    <p class="why"><b>做什么：</b>把「设备实物」与「网络地址」正式关联。一个资产可绑定多个 IP，一条 IP 记录也可被多个资产引用；绑定后资产列表的「绑定 IP」列会显示数量。</p>
+    <div class="path">资产与组织 → 资产设备 → 目标行末「绑定 IP」→ 下拉选择 IP 记录 →「绑定」</div>
+    <div class="shot-row">
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 14</span>资产绑定 IP 弹窗</span><a href="guide-shots/10-bind-modal.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/10-bind-modal.png" alt="资产绑定 IP 弹窗"></div><figcaption>下拉框列出尚未与该资产绑定的 IP 记录，选 <span class="mono">192.168.10.10 · 核心交换机 SW-01</span> 后点「绑定」。</figcaption></figure>
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 15</span>绑定完成：绑定 IP = 1</span><a href="guide-shots/11-asset-bound.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/11-asset-bound.png" alt="资产列表绑定数量变为 1"></div><figcaption>「绑定 IP」由 0 变为 1；弹窗内可随时「解除」。</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- 三、成品核对 -->
+  <section id="verify">
+    <h2>三、成品核对</h2>
+    <p class="lead">走完 10 步后，用下面 3 处交叉验证，确认这条记录确实「完整」而非散落在各处的孤立数据。</p>
+    <ul class="check">
+      <li><b>IP 记录列表</b>：<span class="mono">192.168.10.10</span> 一行同时显示状态「使用中」、设备、MAC、使用人、单位、部门、子网、标签「核心设备」。</li>
+      <li><b>资产设备列表</b>：ASSET-2026-001 的「绑定 IP」为 1，点「绑定 IP」可见已绑定的地址与设备名称。</li>
+      <li><b>仪表盘 / 审计日志</b>：统计卡全部有数（IP 记录 1、子网 1、VLAN 1、资产 1、单位 1、审计记录 13），「最近操作」按时间倒序列出完整建库链路。</li>
+    </ul>
+    <div class="shot-row">
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 16</span>仪表盘：全链路数据汇总</span><a href="guide-shots/12-dashboard.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/12-dashboard.png" alt="仪表盘"></div><figcaption>10 张统计卡同一行自适应排列，右侧「最近操作」就是本次建库顺序的倒序留痕。</figcaption></figure>
+      <figure><div class="shot"><div class="shot-bar"><span><span class="idx">图 17</span>审计日志：每一步均有记录</span><a href="guide-shots/13-audit.png" target="_blank">查看原图 ↗</a></div><img src="guide-shots/13-audit.png" alt="审计日志"></div><figcaption>新增单位、VLAN、子网、地址池、保留地址、位置、资产、IP 记录、资产绑定全部可追溯。</figcaption></figure>
+    </div>
+    <div class="note"><b>数据备份：</b>正式投入使用前，建议到「系统 → 备份恢复」先做一次完整备份；全部数据保存在 NAS 本地 SQLite 单文件中，不上传任何外部服务。</div>
+  </section>
+
+  <!-- 四、常见问题 -->
+  <section id="faq">
+    <h2>四、常见问题与排错</h2>
+    <div class="qa"><summary>1. 左侧菜单里找不到「单位」怎么办？</summary><div>「单位」仅管理员可见、可建。请用安装向导设置的管理员账号登录，或让管理员先建好单位，普通用户只会在下拉框中看到已建单位。</div></div>
+    <div class="qa"><summary>2. 保存子网时提示网段重叠？</summary><div>系统禁止 CIDR 与现有子网重叠。请先到「地址管理 → 子网」核对已有网段，按不重叠的规划重新填写，例如已有 <span class="mono">192.168.0.0/16</span> 时不能再建 <span class="mono">192.168.10.0/24</span>。</div></div>
+    <div class="qa"><summary>3. 保存 IP 记录提示「MAC 地址格式不正确」？</summary><div>MAC 须为冒号分隔的 6 组两位十六进制，如 <span class="mono">AA:BB:CC:DD:EE:FF</span>；留空也可以，但不要填成带横杠或省略前导零的写法。</div></div>
+    <div class="qa"><summary>4. 提示「该 IP 记录在所选单位下已存在」？</summary><div>唯一约束是「IP 地址 + 端口 + 单位」。同一 IP 若要在不同用途下登记，需归属不同单位或使用不同端口；否则请直接编辑原记录，不要重复新增。</div></div>
+    <div class="qa"><summary>5. 建 IP 记录时没选子网，会怎样？</summary><div>系统会根据已建子网按 CIDR 自动推断所属子网；若没有任何子网，或 IP 不在已建子网范围内，「子网」列会留空。建议先建子网再建记录。</div></div>
+    <div class="qa"><summary>6. 地址池「分配」生成记录和手动「新增」有什么区别？</summary><div>没有本质区别，都是写入同一张 IP 记录表。地址池「分配」会按顺序自动取空闲地址，适合批量发号；手动「新增」可以一次填全设备、MAC、使用人、标签等全部字段。分配后仍可随时点「编辑」补全。</div></div>
+    <div class="qa"><summary>7. 截图是深色还是浅色？和工作界面不一致？</summary><div>应用默认深色主题，本文为便于阅读统一切到浅色主题截图。点击右上角 <b>◐</b> 即可在深/浅主题间切换，所有布局与操作位置完全一致。</div></div>
+  </section>
+
+  <footer>
+    IPAM · IP 地址管理（飞牛 fnOS 版） v1.0.10 ｜ 全部配图来自真实应用界面 · 示例数据仅用于演示<br>
+    © 2026 梦非常浪漫 · <a href="mailto:12031050@qq.com">12031050@qq.com</a> · <a href="https://github.com/12031050/ipam">GitHub 仓库</a>
+  </footer>
+
+  </main>
+</div>
+</body>
+</html>
