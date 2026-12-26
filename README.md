@@ -16,9 +16,9 @@
 | --- | --- |
 | 当前版本 | **1.0.11** |
 | 安装包 | **`IPAM-1.0.11.fpk`**（手动安装）<br>**`IPAM-1.0.11-signed.fpk`**（官方 fnpack 签名包，用于上架） |
-| 文件大小 | 手动安装包 1145.2 KB（1,172,656 字节）<br>签名包 624.4 KB（639,361 字节） |
-| SHA-256（手动安装包） | `120e5e1a0e636a5b287520842a772884166181bac92aa676bedd553df7e9ed80` |
-| SHA-256（签名包） | `d940e01fa09401ec97ebf674f706e541490dee8f4d6c3929e3b6453d0051135f` |
+| 文件大小 | 手动安装包 1145.4 KB（1,172,895 字节）<br>签名包 624.5 KB（639,534 字节） |
+| SHA-256（手动安装包） | `e7657cb082dcacbc232a12b1bb6a933a2ecfadf1003b4666c44b752c74cd5746` |
+| SHA-256（签名包） | `f1d30ba955ff096aa8db58d9c5b4f2e8624ddf8c9044c2cf475bcc7ccbe3ebdc` |
 | 适用平台 | 飞牛 fnOS ≥ 1.2.0（all 架构），需系统 Python 3.8+ |
 | 注册包名 | **`fnos-ipam`**（与包内 `manifest` 的 `appname` 一致，上架必填） |
 | 访问方式 | **统一网关** `/app/fnos-ipam`（不占用独立端口，HTTPS / fn Connect 远程可访问） |
@@ -45,7 +45,7 @@ cd ipam
 
 ```bash
 sha256sum IPAM-1.0.11-signed.fpk
-# 期望输出：d940e01fa09401ec97ebf674f706e541490dee8f4d6c3929e3b6453d0051135f
+# 期望输出：f1d30ba955ff096aa8db58d9c5b4f2e8624ddf8c9044c2cf475bcc7ccbe3ebdc
 ```
 
 ---

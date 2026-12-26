@@ -992,12 +992,16 @@ async function renderAbout() {
     ['作者 / 维护者', b.owner_name || '梦非常浪漫'],
     ['联系邮箱', b.contact_email || '12031050@qq.com'],
     ['运行平台', '飞牛 fnOS 应用'],
+    ['开源地址', 'https://12031050.github.io/ipam/'],
   ];
   let html = '<div class="card"><div class="card-title">关于本应用</div>' +
     '<p class="muted">一套本地部署的 IP 地址与资产台账工具，覆盖 IP 记录、子网规划、VLAN、地址池、资产绑定、统计、导入导出与备份。数据全部保存在 NAS 本地，不依赖外部服务。</p><dl class="kv">';
   rows.forEach(([k, v]) => {
     if (v === undefined) return;
-    html += '<dt>' + esc(k) + '</dt><dd>' + esc(String(v == null ? '' : v)) + '</dd>';
+    const val = String(v == null ? '' : v);
+    html += '<dt>' + esc(k) + '</dt><dd>' + (/^https:\/\//.test(val)
+      ? '<a href="' + attr(val) + '" target="_blank" rel="noopener noreferrer">' + esc(val) + '</a>'
+      : esc(val)) + '</dd>';
   });
   html += '</dl></div>' +
     '<div class="card"><div class="card-title">支持作者 · 产品交流</div>' +
