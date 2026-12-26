@@ -1008,7 +1008,7 @@ async function renderAbout() {
     '<p class="muted support-lead">如果 IPAM 帮到了你，可以请作者喝杯咖啡，也欢迎加入交流群反馈使用建议与问题。</p>' +
     '<div class="support-grid">' +
       '<div class="support-box">' +
-        '<div class="support-hd"><b>支持作者</b><span>扫码下方二维码，金额随意，感谢支持</span></div>' +
+        '<div class="support-hd"><b>请作者喝杯 8+1</b><span>扫描下方二维码，金额随意，感谢支持</span></div>' +
         '<div class="support-qrs">' +
           '<div class="support-qr"><div class="qr-frame"><img src="images/qr-wechat.jpg" alt="微信收款码"></div><span>微信</span></div>' +
           '<div class="support-qr"><div class="qr-frame"><img src="images/qr-alipay.jpg" alt="支付宝收款码"></div><span>支付宝</span></div>' +
